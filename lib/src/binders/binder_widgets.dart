@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/collection_repository.dart';
 
 const _binderPanel = Color(0xFF111C30);
@@ -97,9 +96,7 @@ class _BindersPageState extends State<BindersPage> {
       saved = true;
     } catch (e) {
       if (mounted) {
-        final detail = e is PostgrestException
-            ? '${e.message} (code: ${e.code ?? 'onbekend'})'
-            : e.toString();
+        final detail = e.toString();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Binder opslaan mislukt: $detail')),
         );
