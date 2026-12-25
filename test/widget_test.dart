@@ -1,17 +1,32 @@
-import 'package:flutter/material.dart';
 import 'dart:ui' show Size;
-import 'package:cardarena_tcg_v2/main.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:cardarena_tcg_v2/main.dart';
 
 void main() {
+  setUpAll(() async {
+    await Supabase.initialize(
+      url: supabaseUrl,
+      publishableKey: supabasePublishableKey,
+      httpClient: MockClient((request) async => http.Response(
+        '[]',
+        200,
+        headers: const {'content-type': 'application/json'},
+      )),
+    );
+  });
+
   testWidgets('shows reference-led catalog without gameplay tools', (tester) async {
     tester.view.physicalSize = const Size(864, 1920);
     tester.view.devicePixelRatio = 1;
     await tester.pumpWidget(const MaterialApp(home: CollectorShell()));
+    await tester.pump();
     expect(find.text('Pokémon'), findsOneWidget);
     expect(find.text('Nederlands'), findsOneWidget);
     for (final label in ['Alle', 'Kaarten', 'Sets', 'Sealed']) {
-      // "Kaarten" is also used by the collection-stat label.
       expect(find.text(label), findsAtLeastNWidgets(1));
     }
     expect(find.text('Zoek kaarten, sets, sealed...'), findsOneWidget);
@@ -26,6 +41,7 @@ void main() {
     tester.view.physicalSize = const Size(864, 1920);
     tester.view.devicePixelRatio = 1;
     await tester.pumpWidget(const MaterialApp(home: CollectorShell()));
+    await tester.pump();
     await tester.tap(find.text('Scannen'));
     await tester.pumpAndSettle();
     expect(find.text('Scansessie'), findsOneWidget);
