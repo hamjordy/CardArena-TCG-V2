@@ -94,6 +94,10 @@ jobs:
           cat android/app/src/main/AndroidManifest.xml
           echo "Generated MainActivity:"
           find android/app/src/main -name 'MainActivity.*' -print -exec cat {} \;
+          echo "Generated Java/Kotlin sources:"
+          find android/app/src/main -type f \( -name "*.java" -o -name "*.kt" \) -print -exec cat {} \;
+          echo "Project metadata:"
+          if [ -f .metadata ]; then cat .metadata; else echo "No .metadata file"; fi
           echo "Legacy references in project:"
           grep -RInE 'io\.flutter\.app|PluginRegistry\.Registrar|registerWith' . --exclude-dir=.git --exclude-dir=.dart_tool --exclude-dir=build || true
           echo "Legacy references in resolved Android plugins:"
