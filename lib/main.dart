@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
@@ -258,7 +259,7 @@ class _ScannerPage extends StatefulWidget {
 
 class _ScannerPageState extends State<_ScannerPage> {
   final _picker = ImagePicker();
-  final _valo = ValoGatewayClient();
+  ValoGatewayClient get _valo => ValoGatewayClient();
   final _games = const {
     'Pokémon': 'pokemon',
     'One Piece': 'onepiece',
@@ -435,7 +436,7 @@ class _ScannerPageState extends State<_ScannerPage> {
         const Text('Prijsgegevens', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
         Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
-          child: SelectableText(const JsonEncoder.withIndent('  ').convert(_prices), style: const TextStyle(fontSize: 12, color: Color(0xFFE7DEC9)))),
+          child: SelectableText(JsonEncoder.withIndent('  ').convert(_prices), style: const TextStyle(fontSize: 12, color: Color(0xFFE7DEC9)))),
         Align(alignment: Alignment.centerLeft, child: TextButton(
           onPressed: () => launchUrl(Uri.parse('https://valotcg.com')),
           child: const Text('Data: ValoTCG ↗'),
