@@ -360,6 +360,21 @@ class _ScannerPageState extends State<_ScannerPage> {
     return value?.toString() ?? '—';
   }
 
+  List<Map<String, dynamic>> get _availablePrices {
+    final raw = _prices?['prices'];
+    if (raw is! List) return const [];
+    return raw.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .where((item) => item['status'] == 'available' && item['amount'] is num)
+        .toList();
+  }
+
+  String _money(Map<String, dynamic> price) {
+    final amount = (price['amount'] as num).toDouble();
+    final currency = price['currency']?.toString() ?? '';
+    return NumberFormat.currency(locale: 'nl_NL', name: currency, symbol: currency == 'EUR' ? '€' : currency).format(amount);
+  }
+
   @override
   Widget build(BuildContext context) {
     final status = _result?['status']?.toString();
@@ -435,8 +450,22 @@ class _ScannerPageState extends State<_ScannerPage> {
         const SizedBox(height: 18),
         const Text('Prijsgegevens', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
-          child: SelectableText(JsonEncoder.withIndent('  ').convert(_prices), style: const TextStyle(fontSize: 12, color: Color(0xFFE7DEC9)))),
+        if (_availablePrices.isEmpty)
+          Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+            child: const Text('Voor deze kaart zijn momenteel geen actuele prijsnoteringen beschikbaar.', style: TextStyle(color: muted)))
+        else
+          ..._availablePrices.map((price) => Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: line)),
+            child: Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${price['source']} · ${price['metric']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text('Variant: ${price['variant'] ?? 'default'} · ${price['observed_at'] ?? 'Datum onbekend'}', style: const TextStyle(color: muted, fontSize: 11)),
+              ])),
+              Text(_money(price), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: gold)),
+            ]),
+          )),
         Align(alignment: Alignment.centerLeft, child: TextButton(
           onPressed: () => launchUrl(Uri.parse('https://valotcg.com')),
           child: const Text('Data: ValoTCG ↗'),
