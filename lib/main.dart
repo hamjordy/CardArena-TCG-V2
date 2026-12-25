@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'src/binders/binder_widgets.dart';
 
 const bg = Color(0xFF080D17), panel = Color(0xFF111C30), panel2 = Color(0xFF17243A);
 const line = Color(0xFF344A68), blue = Color(0xFF2868FF), muted = Color(0xFF91A2B8), gold = Color(0xFFE2C36C);
@@ -25,7 +26,7 @@ class CollectorShell extends StatefulWidget {
 }
 class _CollectorShellState extends State<CollectorShell> {
   int index = 0;
-  static const pages = [_CatalogHome(), _ScannerPage(), _BindersPage(), _PortfolioPage(), _WishlistPage()];
+  static const pages = [_CatalogHome(), _ScannerPage(), BindersPage(), _PortfolioPage(), _WishlistPage()];
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(child: IndexedStack(index: index, children: pages)),
@@ -208,12 +209,6 @@ class _SessionChip extends StatelessWidget {
   Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
     decoration: BoxDecoration(color: selected ? blue : panel2, borderRadius: BorderRadius.circular(13), border: Border.all(color: line)),
     child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)));
-}
-class _BindersPage extends StatelessWidget {
-  const _BindersPage();
-  @override
-  Widget build(BuildContext context) => const _InfoPage(icon: Icons.auto_stories, title: 'Mijn binders',
-    description: 'Maak meerdere digitale binders met eigen covers, mappen, filters, aantallen en setvoortgang.', note: 'Binderopslag en bewerken volgen in de volgende bouwfase.');
 }
 class _PortfolioPage extends StatelessWidget {
   const _PortfolioPage();
