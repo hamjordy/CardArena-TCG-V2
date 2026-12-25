@@ -1,5 +1,9 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'src/services/valo_gateway_client.dart';
 import 'src/binders/binder_widgets.dart';
 
 const bg = Color(0xFF080D17), panel = Color(0xFF111C30), panel2 = Color(0xFF17243A);
@@ -246,59 +250,235 @@ class _Stat extends StatelessWidget {
   ]);
 }
 
-class _ScannerPage extends StatelessWidget {
+class _ScannerPage extends StatefulWidget {
   const _ScannerPage();
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 28), children: [
-    Row(children: [
-      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Scansessie', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
-        SizedBox(height: 4), Text('Deze sessie', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
-      ])),
-      IconButton(onPressed: () {}, icon: const Icon(Icons.close, size: 28)),
-    ]),
-    const SizedBox(height: 18),
-    Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(24), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF17294A), Color(0xFF111C30)]), border: Border.all(color: line)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: const [Expanded(child: Text('Sessiewaarde', style: TextStyle(color: gold, fontSize: 17, fontWeight: FontWeight.w700))),
-          Icon(Icons.circle, color: Color(0xFF28B879), size: 10), SizedBox(width: 7), Text('Scanmodus', style: TextStyle(color: muted, fontWeight: FontWeight.w600))]),
-        const SizedBox(height: 12), const Text('€ —', style: TextStyle(color: gold, fontSize: 48, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 5), const Text('Nog geen kaarten gescand', style: TextStyle(color: Color(0xFFE7DEC9), fontSize: 17)),
-        const Divider(height: 30, color: line),
-        const Row(children: [Icon(Icons.auto_awesome, color: gold), SizedBox(width: 10), Expanded(child: Text('Nieuwe kaarten in je collectie', style: TextStyle(fontWeight: FontWeight.w700)))]),
-        const SizedBox(height: 16),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          _SessionChip(label: 'Controleren  0', selected: true),
-          _SessionChip(label: 'Alles  0'),
-          _SessionChip(label: 'In afwachting  0'),
-        ]),
-      ]),
-    ),
-    const SizedBox(height: 20),
-    Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: line)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Row(children: [Expanded(child: Text('Foto’s van deze sessie', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800))), Chip(label: Text('Lokaal'))]),
-        const SizedBox(height: 12),
-        Container(height: 92, width: double.infinity, decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14)),
-          child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.photo_library_outlined, color: muted, size: 28), SizedBox(height: 5), Text('Je scans verschijnen hier', style: TextStyle(color: muted))])),
-        const SizedBox(height: 12),
-        const Text('Sessiebeelden blijven lokaal op dit toestel totdat je ze bewust opslaat.', style: TextStyle(color: muted, height: 1.4)),
-      ]),
-    ),
-    const SizedBox(height: 20),
-    const Text('Scanresultaten', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
-    const SizedBox(height: 10),
-    Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: line)),
-      child: const Row(children: [Icon(Icons.check_circle_outline, color: muted), SizedBox(width: 12), Expanded(child: Text('Nog geen resultaten. Start een scan om herkende kaarten hier te controleren.', style: TextStyle(color: muted, height: 1.4)))])),
-    const SizedBox(height: 20),
-    OutlinedButton.icon(onPressed: null, icon: const Icon(Icons.center_focus_strong), label: const Text('Doorgaan met scannen')),
-    const SizedBox(height: 8),
-    OutlinedButton.icon(onPressed: null, icon: const Icon(Icons.refresh), label: const Text('Nieuwe sessie')),
-    const SizedBox(height: 12),
-    const Text('Valo.Vision wordt de herkenningsengine. De camera- en beveiligde Valo.Vision API-koppeling zijn nog niet actief.', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12)),
-  ]);
+  State<_ScannerPage> createState() => _ScannerPageState();
 }
+
+class _ScannerPageState extends State<_ScannerPage> {
+  final _picker = ImagePicker();
+  final _valo = ValoGatewayClient();
+  final _games = const {
+    'Pokémon': 'pokemon',
+    'One Piece': 'onepiece',
+    'Lorcana': 'lorcana',
+    'Yu-Gi-Oh!': 'yugioh',
+    'Magic: The Gathering': 'magic',
+  };
+  final _languages = const {
+    'Automatisch': '',
+    'English': 'en',
+    'Français': 'fr',
+    '日本語': 'ja',
+    '中文': 'zh',
+    'Deutsch': 'de',
+    'Español': 'es',
+    'Italiano': 'it',
+    'Português': 'pt',
+  };
+  String _game = 'pokemon';
+  String _language = '';
+  XFile? _photo;
+  Map<String, dynamic>? _result;
+  Map<String, dynamic>? _prices;
+  String? _error;
+  bool _busy = false;
+  bool _loadingPrices = false;
+
+  List<Map<String, dynamic>> get _candidates {
+    final raw = _result?['candidates'];
+    if (raw is! List) return const [];
+    return raw.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+  }
+
+  Future<void> _choose(ImageSource source) async {
+    try {
+      final image = await _picker.pickImage(source: source, imageQuality: 92, maxWidth: 2400);
+      if (image == null || !mounted) return;
+      final bytes = await image.length();
+      if (bytes > 8 * 1024 * 1024) {
+        setState(() => _error = 'Deze foto is groter dan 8 MB. Kies een kleinere foto.');
+        return;
+      }
+      setState(() {
+        _photo = image;
+        _result = null;
+        _prices = null;
+        _error = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Foto openen is niet gelukt: $e');
+    }
+  }
+
+  Future<void> _scan() async {
+    final photo = _photo;
+    if (photo == null || _busy) return;
+    setState(() { _busy = true; _error = null; _result = null; _prices = null; });
+    try {
+      final result = await _valo.scan(
+        image: photo,
+        game: _game,
+        language: _language.isEmpty ? null : _language,
+      );
+      if (mounted) setState(() => _result = result);
+    } on ValoGatewayException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Scannen is mislukt: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _loadPrices(Map<String, dynamic> candidate) async {
+    final card = candidate['card'];
+    final id = card is Map ? int.tryParse('${card['card_id']}') : null;
+    if (id == null) {
+      setState(() => _error = 'ValoTCG gaf geen geldig kaartnummer terug.');
+      return;
+    }
+    setState(() { _loadingPrices = true; _error = null; _prices = null; });
+    try {
+      final data = await _valo.prices(id);
+      if (mounted) setState(() => _prices = data);
+    } on ValoGatewayException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Prijzen ophalen is mislukt: $e');
+    } finally {
+      if (mounted) setState(() => _loadingPrices = false);
+    }
+  }
+
+  String _cardText(Map<String, dynamic> candidate, String key) {
+    final card = candidate['card'];
+    if (card is! Map) return '—';
+    final value = card[key];
+    return value?.toString() ?? '—';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = _result?['status']?.toString();
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 28), children: [
+      const Text('Scansessie', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 4),
+      const Text('Valo.Vision scanner', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 8),
+      const Text('Maak een scherpe foto van één kaart. Valo zoekt mogelijke catalogusmatches; jij bevestigt de juiste druk.', style: TextStyle(color: muted, height: 1.4)),
+      const SizedBox(height: 20),
+      DropdownButtonFormField<String>(
+        value: _game,
+        decoration: const InputDecoration(labelText: 'TCG', filled: true),
+        items: _games.entries.map((e) => DropdownMenuItem(value: e.value, child: Text(e.key))).toList(),
+        onChanged: _busy ? null : (value) => setState(() { _game = value ?? _game; _result = null; _prices = null; }),
+      ),
+      const SizedBox(height: 12),
+      DropdownButtonFormField<String>(
+        value: _language,
+        decoration: const InputDecoration(labelText: 'Kaarttaal'),
+        items: _languages.entries.map((e) => DropdownMenuItem(value: e.value, child: Text(e.key))).toList(),
+        onChanged: _busy ? null : (value) => setState(() { _language = value ?? ''; _result = null; _prices = null; }),
+      ),
+      const SizedBox(height: 18),
+      if (_photo != null)
+        ClipRRect(borderRadius: BorderRadius.circular(18), child: Image.file(File(_photo!.path), height: 250, fit: BoxFit.contain))
+      else
+        Container(height: 190, decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: line)),
+          child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(Icons.add_a_photo_outlined, size: 42, color: muted),
+            SizedBox(height: 10), Text('Nog geen kaartfoto gekozen', style: TextStyle(color: muted)),
+          ])),
+      const SizedBox(height: 14),
+      Row(children: [
+        Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : () => _choose(ImageSource.camera), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Camera'))),
+        const SizedBox(width: 10),
+        Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : () => _choose(ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined), label: const Text('Galerij'))),
+      ]),
+      const SizedBox(height: 10),
+      FilledButton.icon(
+        onPressed: _photo == null || _busy ? null : _scan,
+        icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.center_focus_strong),
+        label: Text(_busy ? 'Valo.Vision analyseert…' : 'Kaart herkennen'),
+      ),
+      if (_error != null) ...[
+        const SizedBox(height: 14),
+        Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF421F2A), borderRadius: BorderRadius.circular(14)),
+          child: Text(_error!, style: const TextStyle(color: Color(0xFFFFB8C2)))),
+      ],
+      if (_result != null) ...[
+        const SizedBox(height: 22),
+        Text('Resultaat: ${status ?? 'onbekend'}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        Text(status == 'matched'
+          ? 'Valo heeft een sterke match gevonden. Controleer de kaart en bevestig.'
+          : status == 'ambiguous'
+            ? 'Er zijn meerdere mogelijke matches. Kies zelf de juiste kaart.'
+            : 'Geen kaart herkend. Probeer een scherpere foto zonder reflectie.',
+          style: const TextStyle(color: muted, height: 1.4)),
+        if (_result?['finish_confidence'] == 'low')
+          const Padding(padding: EdgeInsets.only(top: 8), child: Text('Let op: controleer de afwerking/variant handmatig.', style: TextStyle(color: gold))),
+        for (final candidate in _candidates)
+          _CandidateTile(
+            candidate: candidate,
+            title: _cardText(candidate, 'name_en') == '—' ? _cardText(candidate, 'name') : _cardText(candidate, 'name_en'),
+            onConfirm: _loadingPrices ? null : () => _loadPrices(candidate),
+          ),
+        if (_candidates.isEmpty && status == 'no_match')
+          const Padding(padding: EdgeInsets.only(top: 12), child: Text('Probeer een foto met minder schittering en de volledige kaart in beeld.', style: TextStyle(color: muted))),
+      ],
+      if (_loadingPrices) const Padding(padding: EdgeInsets.all(18), child: Center(child: CircularProgressIndicator())),
+      if (_prices != null) ...[
+        const SizedBox(height: 18),
+        const Text('Prijsgegevens', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+          child: SelectableText(const JsonEncoder.withIndent('  ').convert(_prices), style: const TextStyle(fontSize: 12, color: Color(0xFFE7DEC9)))),
+        Align(alignment: Alignment.centerLeft, child: TextButton(
+          onPressed: () => launchUrl(Uri.parse('https://valotcg.com')),
+          child: const Text('Data: ValoTCG ↗'),
+        )),
+      ],
+      const SizedBox(height: 14),
+      const Text('Scores zijn visuele overeenkomsten, geen betrouwbaarheidspercentages. De scanner controleert geen echtheid, conditie of grading. Foto’s worden via de beveiligde gateway verwerkt.', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12, height: 1.45)),
+    ]);
+  }
+}
+
+class _CandidateTile extends StatelessWidget {
+  const _CandidateTile({required this.candidate, required this.title, required this.onConfirm});
+  final Map<String, dynamic> candidate;
+  final String title;
+  final VoidCallback? onConfirm;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = candidate['card'] is Map ? Map<String, dynamic>.from(candidate['card'] as Map) : <String, dynamic>{};
+    final edition = card['edition'] is Map ? (card['edition'] as Map)['name']?.toString() : null;
+    final imageUrl = card['image_url']?.toString();
+    final score = candidate['score']?.toString();
+    return Container(margin: const EdgeInsets.only(top: 10), padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+      child: Row(children: [
+        if (imageUrl != null && imageUrl.startsWith('https://'))
+          ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(imageUrl, width: 66, height: 92, fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const SizedBox(width: 66, height: 92, child: Icon(Icons.style, color: muted))))
+        else
+          const SizedBox(width: 66, height: 92, child: Icon(Icons.style, color: muted)),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text('Nr. ${card['number'] ?? '—'} · ${edition ?? 'Set onbekend'}', style: const TextStyle(color: muted, fontSize: 12)),
+          Text('Taal: ${card['language'] ?? '—'} · Score: ${score ?? '—'}', style: const TextStyle(color: muted, fontSize: 11)),
+          const SizedBox(height: 6),
+          TextButton(onPressed: onConfirm, child: const Text('Bevestig kaart & haal prijzen op')),
+        ])),
+      ]));
+  }
+}
+
 class _SessionChip extends StatelessWidget {
   const _SessionChip({required this.label, this.selected = false});
   final String label; final bool selected;
