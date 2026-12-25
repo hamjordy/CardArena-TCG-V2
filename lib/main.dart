@@ -292,6 +292,7 @@ class _ScannerPageState extends State<_ScannerPage> {
   bool _busy = false;
   bool _loadingPrices = false;
   bool _savingCard = false;
+  bool _savingWishlist = false;
   Map<String, dynamic>? _selectedCandidate;
   final _collection = CollectionRepository();
 
@@ -416,6 +417,41 @@ class _ScannerPageState extends State<_ScannerPage> {
       if (mounted) setState(() => _error = 'Opslaan is niet gelukt: $e');
     } finally {
       if (mounted) setState(() => _savingCard = false);
+    }
+  }
+
+  Future<void> _saveSelectedToWishlist() async {
+    final candidate = _selectedCandidate;
+    if (candidate == null || _savingWishlist) return;
+    final rawCard = candidate['card'];
+    final card = rawCard is Map ? Map<String, dynamic>.from(rawCard) : candidate;
+    final rawId = card['card_id'] ?? card['id'] ?? candidate['card_id'] ?? candidate['id'];
+    final id = rawId?.toString();
+    if (id == null || id.isEmpty) {
+      setState(() => _error = 'Deze Valo-match heeft geen kaart-ID en kan niet op de wishlist.');
+      return;
+    }
+    final rawEdition = card['edition'];
+    final edition = rawEdition is Map ? rawEdition['name']?.toString() : rawEdition?.toString();
+    final name = (card['name_en'] ?? card['name'] ?? 'Onbekende kaart').toString();
+    setState(() { _savingWishlist = true; _error = null; });
+    try {
+      await _collection.addToWishlist(
+        valoCardId: id,
+        game: _game,
+        name: name,
+        setName: edition,
+        cardNumber: card['number']?.toString(),
+        language: card['language']?.toString() ?? (_language.isEmpty ? null : _language),
+        imageUrl: card['image_url']?.toString(),
+        cardData: {'candidate': candidate, 'prices': _prices ?? <String, dynamic>{}},
+      );
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$name is toegevoegd aan je wishlist.')));
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Toevoegen aan wishlist is niet gelukt: $e');
+    } finally {
+      if (mounted) setState(() => _savingWishlist = false);
     }
   }
 
@@ -552,6 +588,17 @@ class _ScannerPageState extends State<_ScannerPage> {
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.library_add),
             label: Text(_savingCard ? 'Opslaan…' : 'Voeg bevestigde kaart toe aan collectie'),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _savingWishlist ? null : _saveSelectedToWishlist,
+            icon: _savingWishlist
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.favorite_border),
+            label: Text(_savingWishlist ? 'Toevoegen…' : 'Bewaar op wishlist'),
           ),
         ),
         const SizedBox(height: 6),
