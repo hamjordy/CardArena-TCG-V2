@@ -626,7 +626,13 @@ class _PortfolioPage extends StatelessWidget {
           Center(child: Text('Collectie en marktwaarde laden…', style: TextStyle(color: muted))),
         ]);
       }
-      if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Collectie laden mislukt: ${snapshot.error}')));
+      if (snapshot.hasError) return ListView(padding: const EdgeInsets.all(20), children: [
+        const Text('JOUW COLLECTIE', style: TextStyle(color: gold, fontWeight: FontWeight.w800, letterSpacing: 1.4, fontSize: 11)),
+        const SizedBox(height: 6),
+        const Text('Collectiewaarde', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 18),
+        Text('Collectie laden mislukt: ${snapshot.error}', style: const TextStyle(color: muted)),
+      ]);
       final cards = snapshot.data ?? const <Map<String, dynamic>>[];
       final total = cards.fold<double>(0, (sum, card) => sum + ((card['price_eur'] as num?)?.toDouble() ?? 0) * ((card['quantity'] as num?)?.toInt() ?? 1));
       return ListView(padding: const EdgeInsets.all(20), children: [
