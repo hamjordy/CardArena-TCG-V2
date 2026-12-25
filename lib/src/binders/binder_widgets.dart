@@ -189,6 +189,53 @@ class _BindersPageState extends State<BindersPage> {
   );
 }
 
+
+List<Widget> _buildBinderPages(List<Map<String, dynamic>> rows) {
+  final byPage = <int, Map<int, Map<String, dynamic>>>{};
+  for (final row in rows) {
+    final page = int.tryParse(row['page_number']?.toString() ?? '') ?? 1;
+    final slot = int.tryParse(row['slot_number']?.toString() ?? '') ?? 1;
+    byPage.putIfAbsent(page, () => <int, Map<String, dynamic>>{})[slot] = row;
+  }
+  final pages = byPage.keys.toList()..sort();
+  return pages.map((page) {
+    final slots = byPage[page]!;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 22),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('PAGINA $page', style: const TextStyle(color: _binderGold, fontSize: 11, letterSpacing: 1.3, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3, childAspectRatio: .72, crossAxisSpacing: 9, mainAxisSpacing: 9),
+          itemCount: 9,
+          itemBuilder: (context, index) {
+            final slot = index + 1;
+            final row = slots[slot];
+            final rawCard = row?['collection_cards'];
+            final card = rawCard is Map ? Map<String, dynamic>.from(rawCard) : <String, dynamic>{};
+            final image = card['image_url']?.toString();
+            return Container(
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(color: _binderPanel, borderRadius: BorderRadius.circular(10), border: Border.all(color: _binderLine)),
+              child: row == null
+                ? Center(child: Text('$slot', style: const TextStyle(color: _binderMuted, fontSize: 12)))
+                : Column(children: [
+                    Expanded(child: image != null && image.startsWith('https://')
+                      ? Image.network(image, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.style))
+                      : const Icon(Icons.style, color: _binderMuted)),
+                    Text(card['name']?.toString() ?? 'Kaart', maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+                  ]),
+            );
+          },
+        ),
+      ]),
+    );
+  }).toList();
+}
+
 class _BinderDetailPage extends StatefulWidget {
   const _BinderDetailPage({required this.binder});
   final Map<String, dynamic> binder;
@@ -273,24 +320,7 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
           FilledButton.icon(onPressed: _addCard, icon: const Icon(Icons.add_card), label: const Text('Kaart uit collectie toevoegen')),
           const SizedBox(height: 18),
           if (rows.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Deze binder is nog leeg. Voeg kaarten toe vanuit je collectie.', textAlign: TextAlign.center, style: TextStyle(color: _binderMuted)))
-          else GridView.builder(
-            shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, childAspectRatio: .72, crossAxisSpacing: 9, mainAxisSpacing: 9),
-            itemCount: rows.length,
-            itemBuilder: (context, index) {
-              final card = rows[index]['collection_cards'] is Map
-                  ? Map<String, dynamic>.from(rows[index]['collection_cards'] as Map) : <String, dynamic>{};
-              final image = card['image_url']?.toString();
-              return Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(color: _binderPanel, borderRadius: BorderRadius.circular(10), border: Border.all(color: _binderLine)),
-                child: Column(children: [
-                  Expanded(child: image != null && image.startsWith('https://')
-                    ? Image.network(image, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.style))
-                    : const Icon(Icons.style, color: _binderMuted)),
-                  Text(card['name']?.toString() ?? 'Kaart', maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
-                ]),
-              );
-            },
-          ),
+          else ..._buildBinderPages(rows),
         ]);
       },
     ),
