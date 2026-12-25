@@ -615,7 +615,17 @@ class _PortfolioPage extends StatelessWidget {
   Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
     future: CollectionRepository().getCards(),
     builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return ListView(padding: const EdgeInsets.all(20), children: const [
+          Text('JOUW COLLECTIE', style: TextStyle(color: gold, fontWeight: FontWeight.w800, letterSpacing: 1.4, fontSize: 11)),
+          SizedBox(height: 6),
+          Text('Collectiewaarde', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
+          SizedBox(height: 24),
+          Center(child: CircularProgressIndicator()),
+          SizedBox(height: 12),
+          Center(child: Text('Collectie en marktwaarde laden…', style: TextStyle(color: muted))),
+        ]);
+      }
       if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Collectie laden mislukt: ${snapshot.error}')));
       final cards = snapshot.data ?? const <Map<String, dynamic>>[];
       final total = cards.fold<double>(0, (sum, card) => sum + ((card['price_eur'] as num?)?.toDouble() ?? 0) * ((card['quantity'] as num?)?.toInt() ?? 1));
