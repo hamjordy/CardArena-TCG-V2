@@ -90,22 +90,18 @@ jobs:
 
       - name: Diagnose legacy Android embedding references
         run: |
-          echo "Checking generated Android host files..."
-          grep -RInE 'io\\.flutter\\.app|PluginRegistry\\.Registrar|registerWith\\(' android lib || true
-          echo "Checking resolved Flutter plugins..."
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          p = Path(".flutter-plugins-dependencies")
-          if p.exists():
-              data = json.loads(p.read_text())
-              for plugin in data.get("plugins", {}).get("android", []):
-                  print(f"{plugin.get('name')}: {plugin.get('path')}")
-          else:
-              print("No .flutter-plugins-dependencies file found")
-          PY
-          echo "Searching package cache for v1 embedding APIs..."
-          grep -RIlE 'io\\.flutter\\.app|PluginRegistry\\.Registrar' "$PUB_CACHE/hosted/pub.dev" --include='*.java' --include='*.kt' 2>/dev/null | head -80 || true
+          echo "Generated Android manifest:"
+          cat android/app/src/main/AndroidManifest.xml
+          echo "Generated MainActivity:"
+          find android/app/src/main -name 'MainActivity.*' -exec sh -c 'echo "--- $1"; cat "$1"' _ {} \\;
+          echo "Legacy references in project:"
+          grep -RInE 'io\\.flutter\\.app|PluginRegistry\\.Registrar|registerWith' . --exclude-dir=.git --exclude-dir=.dart_tool --exclude-dir=build || true
+          echo "Legacy references in resolved Android plugins:"
+          grep -RInE 'io\\.flutter\\.app|PluginRegistry\\.Registrar|registerWith' "$PUB_CACHE/hosted/pub.dev" --include='*.java' --include='*.kt' --include='*.xml' 2>/dev/null | head -200 || true
+          echo "Flutter tool diagnostic:"
+          flutter build apk --debug -v 2>&1 | tee /tmp/cardarena-build.log || true
+          grep -n -B 12 -A 12 -i 'deleted Android v1 embedding' /tmp/cardarena-build.log || true
+          exit 1
 
       - name: Build debug APK
         run: flutter build apk --debug
