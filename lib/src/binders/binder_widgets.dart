@@ -6,6 +6,36 @@ const _binderLine = Color(0xFF344A68);
 const _binderMuted = Color(0xFF91A2B8);
 const _binderGold = Color(0xFFE2C36C);
 
+String _gameSlug(String value) {
+  switch (value.trim().toLowerCase()) {
+    case 'pokémon':
+    case 'pokemon': return 'pokemon';
+    case 'one piece':
+    case 'onepiece': return 'onepiece';
+    case 'lorcana': return 'lorcana';
+    case 'yu-gi-oh!':
+    case 'yu-gi-oh':
+    case 'yugioh': return 'yugioh';
+    case 'magic: the gathering':
+    case 'magic': return 'magic';
+    case 'dragon ball':
+    case 'dragonball': return 'dragonball';
+    default: return value.trim().toLowerCase();
+  }
+}
+
+String _gameLabel(String value) {
+  switch (_gameSlug(value)) {
+    case 'pokemon': return 'Pokémon';
+    case 'onepiece': return 'One Piece';
+    case 'lorcana': return 'Lorcana';
+    case 'yugioh': return 'Yu-Gi-Oh!';
+    case 'magic': return 'Magic: The Gathering';
+    case 'dragonball': return 'Dragon Ball';
+    default: return value;
+  }
+}
+
 class BindersPage extends StatefulWidget {
   const BindersPage({super.key});
   @override
@@ -52,7 +82,7 @@ class _BindersPageState extends State<BindersPage> {
     );
     if (result != true || !mounted) { name.dispose(); return; }
     try {
-      await _repo.createBinder(name: name.text.trim(), game: game);
+      await _repo.createBinder(name: name.text.trim(), game: _gameSlug(game));
       if (mounted) setState(_reload);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Binder maken mislukt: $e')));
@@ -73,8 +103,10 @@ class _BindersPageState extends State<BindersPage> {
     builder: (context, snapshot) {
       final all = snapshot.data ?? const <Map<String, dynamic>>[];
       final filtered = all.where((b) {
-        final game = b['game']?.toString() ?? '';
-        return _filter == 'Alle' || (_filter == 'Overig' ? !['Pokémon', 'One Piece'].contains(game) : game == _filter);
+        final game = _gameSlug(b['game']?.toString() ?? '');
+        return _filter == 'Alle' || (_filter == 'Overig'
+            ? !['pokemon', 'onepiece'].contains(game)
+            : game == _gameSlug(_filter));
       }).toList();
       return ListView(padding: const EdgeInsets.fromLTRB(20, 24, 20, 28), children: [
         Row(children: [
@@ -120,7 +152,7 @@ class _BindersPageState extends State<BindersPage> {
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(binder['name']?.toString() ?? 'Binder', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                   const SizedBox(height: 4),
-                  Text(binder['game']?.toString() ?? '', style: const TextStyle(color: _binderGold, fontSize: 12, fontWeight: FontWeight.w700)),
+                  Text(_gameLabel(binder['game']?.toString() ?? ''), style: const TextStyle(color: _binderGold, fontSize: 12, fontWeight: FontWeight.w700)),
                 ])),
                 const Icon(Icons.chevron_right, color: _binderMuted),
               ]),
@@ -162,7 +194,7 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
           : ListView(padding: const EdgeInsets.all(16), children: [
               const Text('Kies een kaart', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
               const SizedBox(height: 12),
-              for (final card in collection.where((c) => c['game'] == widget.binder['game'] || widget.binder['game'] == 'Alle'))
+              for (final card in collection.where((c) => _gameSlug(c['game']?.toString() ?? '') == _gameSlug(widget.binder['game']?.toString() ?? '')))
                 ListTile(
                   leading: const Icon(Icons.style, color: _binderGold),
                   title: Text(card['name']?.toString() ?? 'Kaart'),
@@ -200,7 +232,7 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
           Container(height: 140, decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), gradient: const LinearGradient(colors: [Color(0xFF334E7E), _binderPanel])),
             child: const Center(child: Icon(Icons.auto_stories, size: 58, color: Colors.white))),
           const SizedBox(height: 16),
-          Text(widget.binder['game']?.toString() ?? '', style: const TextStyle(color: _binderGold, fontWeight: FontWeight.w700)),
+          Text(_gameLabel(widget.binder['game']?.toString() ?? ''), style: const TextStyle(color: _binderGold, fontWeight: FontWeight.w700)),
           Text('${rows.length} kaarten', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
           const SizedBox(height: 14),
           FilledButton.icon(onPressed: _addCard, icon: const Icon(Icons.add_card), label: const Text('Kaart uit collectie toevoegen')),
