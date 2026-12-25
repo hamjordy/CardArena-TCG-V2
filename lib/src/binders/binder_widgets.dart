@@ -230,12 +230,22 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
       );
       if (selected == null) return;
       final existing = await _repo.getBinderCards(widget.binder['id'].toString());
-      final slot = existing.length + 1;
+      final occupied = existing.map((row) =>
+        '${row['page_number'] ?? 1}:${row['slot_number'] ?? 1}').toSet();
+      var pageNumber = 1;
+      var slotNumber = 1;
+      while (occupied.contains('$pageNumber:$slotNumber')) {
+        slotNumber++;
+        if (slotNumber > 9) {
+          pageNumber++;
+          slotNumber = 1;
+        }
+      }
       await _repo.addCardToBinder(
         binderId: widget.binder['id'].toString(),
         collectionCardId: selected['id'].toString(),
-        pageNumber: ((slot - 1) ~/ 9) + 1,
-        slotNumber: ((slot - 1) % 9) + 1,
+        pageNumber: pageNumber,
+        slotNumber: slotNumber,
       );
       if (mounted) setState(_reload);
     } catch (e) {
