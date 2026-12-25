@@ -70,7 +70,11 @@ class _AuthPageState extends State<_AuthPage> {
     try {
       final auth = Supabase.instance.client.auth;
       if (creating) {
-        await auth.signUp(email: email.text.trim(), password: password.text);
+        await auth.signUp(
+          email: email.text.trim(),
+          password: password.text,
+          emailRedirectTo: 'com.cardarena.tcg://login-callback',
+        );
       } else {
         await auth.signInWithPassword(email: email.text.trim(), password: password.text);
       }
