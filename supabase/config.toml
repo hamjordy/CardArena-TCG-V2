@@ -1,0 +1,5 @@
+project_id = "cardarena-tcg-v2"
+
+[functions.valo-gateway]
+# Authentication is enforced by withSupabase({ auth: "user" }) in index.ts.
+verify_jwt = false
