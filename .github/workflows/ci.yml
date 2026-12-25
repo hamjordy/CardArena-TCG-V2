@@ -93,18 +93,14 @@ jobs:
           echo "Generated Android manifest:"
           cat android/app/src/main/AndroidManifest.xml
           echo "Generated MainActivity:"
-          find android/app/src/main -name 'MainActivity.*' -exec sh -c 'echo "--- $1"; cat "$1"' _ {} \\;
+          find android/app/src/main -name 'MainActivity.*' -print -exec cat {} \;
           echo "Legacy references in project:"
-          grep -RInE 'io\\.flutter\\.app|PluginRegistry\\.Registrar|registerWith' . --exclude-dir=.git --exclude-dir=.dart_tool --exclude-dir=build || true
+          grep -RInE 'io\.flutter\.app|PluginRegistry\.Registrar|registerWith' . --exclude-dir=.git --exclude-dir=.dart_tool --exclude-dir=build || true
           echo "Legacy references in resolved Android plugins:"
-          grep -RInE 'io\\.flutter\\.app|PluginRegistry\\.Registrar|registerWith' "$PUB_CACHE/hosted/pub.dev" --include='*.java' --include='*.kt' --include='*.xml' 2>/dev/null | head -200 || true
-          echo "Flutter tool diagnostic:"
-          flutter build apk --debug -v 2>&1 | tee /tmp/cardarena-build.log || true
-          grep -n -B 12 -A 12 -i 'deleted Android v1 embedding' /tmp/cardarena-build.log || true
-          exit 1
+          grep -RInE 'io\.flutter\.app|PluginRegistry\.Registrar|registerWith' "$PUB_CACHE/hosted/pub.dev" --include='*.java' --include='*.kt' --include='*.xml' 2>/dev/null | head -200 || true
 
       - name: Build debug APK
-        run: flutter build apk --debug
+        run: flutter build apk --debug -v
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
