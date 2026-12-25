@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'services/valo_gateway_client.dart';
+import 'services/collection_repository.dart';
 import 'src/binders/binder_widgets.dart';
 
 const bg = Color(0xFF080D17), panel = Color(0xFF111C30), panel2 = Color(0xFF17243A);
@@ -290,6 +291,9 @@ class _ScannerPageState extends State<_ScannerPage> {
   String? _error;
   bool _busy = false;
   bool _loadingPrices = false;
+  bool _savingCard = false;
+  Map<String, dynamic>? _selectedCandidate;
+  final _collection = CollectionRepository();
 
   List<Map<String, dynamic>> get _candidates {
     final raw = _result?['candidates'];
@@ -346,7 +350,7 @@ class _ScannerPageState extends State<_ScannerPage> {
       setState(() => _error = 'ValoTCG gaf geen geldig kaart-ID terug. Controleer de scanmatch.');
       return;
     }
-    setState(() { _loadingPrices = true; _error = null; _prices = null; });
+    setState(() { _loadingPrices = true; _error = null; _prices = null; _selectedCandidate = candidate; });
     try {
       final data = await _valo.prices(id);
       if (mounted) setState(() => _prices = data);
@@ -356,6 +360,62 @@ class _ScannerPageState extends State<_ScannerPage> {
       if (mounted) setState(() => _error = 'Prijzen ophalen is mislukt: $e');
     } finally {
       if (mounted) setState(() => _loadingPrices = false);
+    }
+  }
+
+  Future<void> _saveSelectedCard() async {
+    final candidate = _selectedCandidate;
+    if (candidate == null || _savingCard) return;
+    final rawCard = candidate['card'];
+    final card = rawCard is Map ? Map<String, dynamic>.from(rawCard) : candidate;
+    final rawId = card['card_id'] ?? card['id'] ?? candidate['card_id'] ?? candidate['id'];
+    final id = rawId?.toString();
+    if (id == null || id.isEmpty) {
+      setState(() => _error = 'Deze Valo-match heeft geen kaart-ID en kan niet worden opgeslagen.');
+      return;
+    }
+    final rawEdition = card['edition'];
+    final edition = rawEdition is Map ? rawEdition['name']?.toString() : rawEdition?.toString();
+    final name = (card['name_en'] ?? card['name'] ?? 'Onbekende kaart').toString();
+    final prices = _availablePrices;
+    Map<String, dynamic>? chosenPrice;
+    for (final price in prices) {
+      if (price['source']?.toString().toLowerCase().contains('cardmarket') == true &&
+          (price['currency']?.toString() == 'EUR' || price['amount_eur'] is num)) {
+        chosenPrice = price;
+        break;
+      }
+    }
+    chosenPrice ??= prices.isEmpty ? null : prices.first;
+    double? amount;
+    if (chosenPrice != null) {
+      final useEur = chosenPrice['amount_eur'] is num &&
+          chosenPrice['currency']?.toString() != 'EUR';
+      final rawAmount = useEur ? chosenPrice['amount_eur'] : chosenPrice['amount'];
+      if (rawAmount is num) amount = rawAmount.toDouble();
+    }
+    setState(() { _savingCard = true; _error = null; });
+    try {
+      await _collection.addCard(
+        valoCardId: id,
+        game: _game,
+        name: name,
+        setName: edition,
+        cardNumber: card['number']?.toString(),
+        language: card['language']?.toString() ?? (_language.isEmpty ? null : _language),
+        variant: card['finish']?.toString() ?? card['variant']?.toString(),
+        imageUrl: card['image_url']?.toString(),
+        priceEur: amount,
+        priceSource: chosenPrice?['source']?.toString(),
+        priceObservedAt: chosenPrice?['observed_at']?.toString(),
+        cardData: {'candidate': candidate, 'prices': _prices ?? <String, dynamic>{}},
+      );
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$name is opgeslagen in je collectie.')));
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Opslaan is niet gelukt: $e');
+    } finally {
+      if (mounted) setState(() => _savingCard = false);
     }
   }
 
@@ -484,6 +544,17 @@ class _ScannerPageState extends State<_ScannerPage> {
               Text(_money(price), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: gold)),
             ]),
           )),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: _savingCard ? null : _saveSelectedCard,
+            icon: _savingCard
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.library_add),
+            label: Text(_savingCard ? 'Opslaan…' : 'Voeg bevestigde kaart toe aan collectie'),
+          ),
+        ),
+        const SizedBox(height: 6),
         Align(alignment: Alignment.centerLeft, child: TextButton(
           onPressed: () => launchUrl(Uri.parse('https://valotcg.com')),
           child: const Text('Data: ValoTCG ↗'),
@@ -541,15 +612,81 @@ class _SessionChip extends StatelessWidget {
 class _PortfolioPage extends StatelessWidget {
   const _PortfolioPage();
   @override
-  Widget build(BuildContext context) => const _InfoPage(icon: Icons.query_stats, title: 'Collectiewaarde',
-    description: 'Bekijk beschikbare Valo.Data-marktprijzen, waaronder Cardmarket EUR, per kaart, set en binder, met prijsbron en update-datum.',
-    note: 'Catalogus- en prijsdata komt uitsluitend van Valo.Data binnen het ValoTCG-platform. Ontbrekende prijzen blijven onbekend, nooit € 0,00.');
+  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
+    future: CollectionRepository().getCards(),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+      if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Collectie laden mislukt: ${snapshot.error}')));
+      final cards = snapshot.data ?? const <Map<String, dynamic>>[];
+      final total = cards.fold<double>(0, (sum, card) => sum + ((card['price_eur'] as num?)?.toDouble() ?? 0) * ((card['quantity'] as num?)?.toInt() ?? 1));
+      return ListView(padding: const EdgeInsets.all(20), children: [
+        const Text('JOUW COLLECTIE', style: TextStyle(color: gold, fontWeight: FontWeight.w800, letterSpacing: 1.4, fontSize: 11)),
+        const SizedBox(height: 6),
+        const Text('Collectiewaarde', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 14),
+        Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: line)),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Bekende marktwaarde', style: TextStyle(color: muted)),
+              const SizedBox(height: 5),
+              Text(NumberFormat.currency(locale: 'nl_NL', symbol: '€').format(total), style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: gold)),
+            ]),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text('${cards.length}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+              const Text('unieke kaarten', style: TextStyle(color: muted, fontSize: 11)),
+            ]),
+          ])),
+        const SizedBox(height: 18),
+        if (cards.isEmpty) const Text('Je collectie is nog leeg. Scan een kaart, bevestig de match en voeg hem toe aan je collectie.', style: TextStyle(color: muted, height: 1.5))
+        else ...cards.map((card) => Container(
+          margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: line)),
+          child: Row(children: [
+            if ((card['image_url'] ?? '').toString().startsWith('https://'))
+              ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(card['image_url'], width: 54, height: 74, fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const SizedBox(width: 54, height: 74, child: Icon(Icons.style))))
+            else const SizedBox(width: 54, height: 74, child: Icon(Icons.style, color: muted)),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(card['name']?.toString() ?? 'Onbekende kaart', style: const TextStyle(fontWeight: FontWeight.w800)),
+              Text('${card['game']} · ${card['set_name'] ?? 'Set onbekend'} · ${card['card_number'] ?? '—'}', style: const TextStyle(color: muted, fontSize: 11)),
+              Text('Taal: ${card['language'] ?? '—'} · Conditie: ${card['condition']}', style: const TextStyle(color: muted, fontSize: 11)),
+            ])),
+            Text(card['price_eur'] == null ? '—' : NumberFormat.currency(locale: 'nl_NL', symbol: '€').format((card['price_eur'] as num).toDouble()),
+              style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
+          ]),
+        )),
+        const SizedBox(height: 8),
+        const Text('Prijsbron: Valo.Data. Alleen bekende EUR-noteringen tellen mee; ontbrekende prijzen blijven onbekend.', style: TextStyle(color: muted, fontSize: 11)),
+      ]);
+    },
+  );
 }
+
 class _WishlistPage extends StatelessWidget {
   const _WishlistPage();
   @override
-  Widget build(BuildContext context) => const _InfoPage(icon: Icons.favorite_border, title: 'Wishlist',
-    description: 'Bewaar kaarten die je zoekt, volg ontbrekende kaarten en organiseer jouw ruilverzameling.', note: 'Wishlist- en ruilbeheer worden nog gebouwd.');
+  Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
+    future: CollectionRepository().getWishlist(),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+      if (snapshot.hasError) return Center(child: Text('Wishlist laden mislukt: ${snapshot.error}'));
+      final cards = snapshot.data ?? const <Map<String, dynamic>>[];
+      return ListView(padding: const EdgeInsets.all(20), children: [
+        const Text('JOUW VERLANGENLIJST', style: TextStyle(color: gold, fontWeight: FontWeight.w800, letterSpacing: 1.4, fontSize: 11)),
+        const SizedBox(height: 6),
+        const Text('Wishlist', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 16),
+        if (cards.isEmpty) const Text('Je wishlist is nog leeg. Je kunt hier straks kaarten bewaren die je nog zoekt.', style: TextStyle(color: muted, height: 1.5))
+        else ...cards.map((card) => ListTile(
+          contentPadding: const EdgeInsets.symmetric(vertical: 4),
+          leading: const Icon(Icons.favorite, color: gold),
+          title: Text(card['name']?.toString() ?? 'Onbekende kaart'),
+          subtitle: Text('${card['game']} · ${card['set_name'] ?? 'Set onbekend'}'),
+        )),
+      ]);
+    },
+  );
 }
 class _InfoPage extends StatelessWidget {
   const _InfoPage({required this.icon, required this.title, required this.description, required this.note});
