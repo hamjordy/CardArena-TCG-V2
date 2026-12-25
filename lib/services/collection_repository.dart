@@ -69,6 +69,29 @@ class CollectionRepository {
     return Map<String, dynamic>.from(row);
   }
 
+  Future<List<Map<String, dynamic>>> getBinderCards(String binderId) async {
+    final rows = await _client.from('binder_cards')
+        .select('id, page_number, slot_number, collection_cards(*)')
+        .eq('binder_id', binderId)
+        .order('page_number')
+        .order('slot_number');
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> addCardToBinder({
+    required String binderId,
+    required String collectionCardId,
+    int pageNumber = 1,
+    int slotNumber = 1,
+  }) async {
+    await _client.from('binder_cards').insert({
+      'binder_id': binderId,
+      'collection_card_id': collectionCardId,
+      'page_number': pageNumber,
+      'slot_number': slotNumber,
+    });
+  }
+
   Future<List<Map<String, dynamic>>> getWishlist() async {
     final rows = await _client.from('wishlist_cards').select()
         .eq('user_id', _userId).order('created_at', ascending: false);
