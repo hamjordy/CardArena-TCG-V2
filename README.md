@@ -8,8 +8,8 @@ A clean-room, collector-only Flutter application. This repository is the sole ho
 - Flutter/Dart, Android first, architecture ready for iOS.
 - Dark luxury design: charcoal, deep navy, violet, cyan and restrained gold.
 - Dutch and English foundations.
-- Valo.Vision is the planned AI recognition engine; PokéWallet is the sole external catalog and pricing provider.
-- Cardmarket EUR prices only when actually supplied; unavailable prices are never represented as €0.
+- ValoTCG is the only external provider platform: Valo.Vision handles card recognition and Valo.Data supplies catalogue and supported pricing data.
+- Cardmarket EUR prices only when actually supplied by Valo.Data; unavailable prices are never represented as €0.
 
 ## Current build status
 This repository starts from a minimal clean-room foundation. Scanner, provider, database and collection features are not yet production integrations. Do not treat placeholders as working features.
