@@ -6,12 +6,12 @@ void main() {
   testWidgets('shows reference-led catalog without gameplay tools', (tester) async {
     tester.view.physicalSize = const Size(864, 1920);
     tester.view.devicePixelRatio = 1;
-    await tester.pumpWidget(const CardArenaApp());
+    await tester.pumpWidget(const MaterialApp(home: CollectorShell()));
     expect(find.text('Pokémon'), findsOneWidget);
     expect(find.text('Nederlands'), findsOneWidget);
     for (final label in ['Alle', 'Kaarten', 'Sets', 'Sealed']) {
       // "Kaarten" is also used by the collection-stat label.
-      expect(find.text(label), findsAtLeastNWidgets(1));
+      expect(find.text(label), findsOneWidget);
     }
     expect(find.text('Zoek kaarten, sets, sealed...'), findsOneWidget);
     expect(find.text('Wedstrijden'), findsNothing);
