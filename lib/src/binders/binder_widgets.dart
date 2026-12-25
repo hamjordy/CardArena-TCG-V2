@@ -14,13 +14,13 @@ class _BinderRecord {
   final Color cover;
 }
 
-class _BindersPage extends StatefulWidget {
-  const _BindersPage();
+class BindersPage extends StatefulWidget {
+  const BindersPage();
   @override
-  State<_BindersPage> createState() => _BindersPageState();
+  State<BindersPage> createState() => _BindersPageState();
 }
 
-class _BindersPageState extends State<_BindersPage> {
+class _BindersPageState extends State<BindersPage> {
   final List<_BinderRecord> _binders = [];
   String _filter = 'Alle';
 
