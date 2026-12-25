@@ -170,19 +170,15 @@ const handler = withSupabase({ auth: "user" }, async (request: Request) => {
     }
   }
 
-  const cardParts = route.split("/");
-  if (
-    request.method === "GET" &&
-    (cardParts.length === 2 || (cardParts.length === 3 && cardParts[2] === "prices")) &&
-    cardParts[0] === "" &&
-    /^\d+$/.test(cardParts[1])
-  ) {
-    const cardId = cardParts[1];
-    const suffix = cardParts[2] === "prices" ? "/prices" : "";
+  // Public app routes mirror Valo.Data: /cards/{id} and /cards/{id}/prices.
+  const cardRoute = route.match(/^\\/cards\\/(\\d+)(\\/prices)?$/);
+  if (request.method === "GET" && cardRoute) {
+    const cardId = cardRoute[1];
+    const suffix = cardRoute[2] ?? "";
     try {
       return await proxyResponse(await callValo("/data/v1/cards/" + cardId + suffix, apiKey));
     } catch {
-      return json({ error: "valo_unavailable" }, 502);
+      return json({ error: "valo_unavailable", message: "ValoTCG could not be reached." }, 502);
     }
   }
 
