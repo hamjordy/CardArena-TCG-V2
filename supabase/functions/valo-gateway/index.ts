@@ -5,11 +5,8 @@ const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const LANGUAGES = new Set(["en", "fr", "ja", "zh", "de", "es", "it", "pt"]);
 
-function json(body: unknown, status = 200, extraHeaders: HeadersInit = {}) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8", ...Object.fromEntries(new Headers(extraHeaders)) },
-  });
+function json(body: unknown, status = 200) {
+  return Response.json(body, { status });
 }
 
 function validGame(value: string | null): value is string {
@@ -17,7 +14,9 @@ function validGame(value: string | null): value is string {
 }
 
 function safeUpstreamHeaders(response: Response): Headers {
-  const headers = new Headers({ "content-type": response.headers.get("content-type") ?? "application/json" });
+  const headers = new Headers({
+    "content-type": response.headers.get("content-type") ?? "application/json",
+  });
   for (const name of ["x-credits-used", "x-request-id", "retry-after"]) {
     const value = response.headers.get(name);
     if (value) headers.set(name, value);
@@ -26,11 +25,11 @@ function safeUpstreamHeaders(response: Response): Headers {
 }
 
 async function callValo(path: string, apiKey: string, init: RequestInit = {}): Promise<Response> {
-  return await fetch(`${VALO_BASE}${path}`, {
+  return await fetch(VALO_BASE + path, {
     ...init,
     headers: {
-      "authorization": `Bearer ${apiKey}`,
-      "accept": "application/json",
+      authorization: "Bearer " + apiKey,
+      accept: "application/json",
       ...(init.headers ?? {}),
     },
     signal: AbortSignal.timeout(35_000),
@@ -46,10 +45,17 @@ async function proxyResponse(upstream: Response): Promise<Response> {
 
 const handler = withSupabase({ auth: "user" }, async (request: Request) => {
   const apiKey = Deno.env.get("VALO_API_KEY");
-  if (!apiKey) return json({ error: "backend_not_configured", message: "ValoTCG is not configured on the server." }, 503);
+  if (!apiKey) {
+    return json({
+      error: "backend_not_configured",
+      message: "ValoTCG is not configured on the server.",
+    }, 503);
+  }
 
   const url = new URL(request.url);
-  const route = url.pathname.replace(/^\\/functions\\/v1\\/valo-gateway/, "").replace(/\\/+$/, "") || "/";
+  const prefix = "/functions/v1/valo-gateway";
+  const route = (url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) : url.pathname)
+    .replace(/\/+$/, "") || "/";
 
   if (route === "/health" && request.method === "GET") {
     return json({ status: "ok", provider: "ValoTCG", gateway: "ready" });
@@ -68,11 +74,15 @@ const handler = withSupabase({ auth: "user" }, async (request: Request) => {
     const language = incoming.get("language");
 
     if (!(image instanceof File)) return json({ error: "image_required" }, 400);
-    if (!MIME_TYPES.has(image.type)) return json({ error: "unsupported_image_type", allowed: [...MIME_TYPES] }, 415);
+    if (!MIME_TYPES.has(image.type)) {
+      return json({ error: "unsupported_image_type", allowed: [...MIME_TYPES] }, 415);
+    }
     if (image.size === 0 || image.size > MAX_IMAGE_BYTES) {
       return json({ error: "invalid_image_size", maximum_bytes: MAX_IMAGE_BYTES }, 413);
     }
-    if (typeof game !== "string" || !validGame(game)) return json({ error: "valid_game_required" }, 400);
+    if (typeof game !== "string" || !validGame(game)) {
+      return json({ error: "valid_game_required" }, 400);
+    }
     if (language !== null && (typeof language !== "string" || !LANGUAGES.has(language))) {
       return json({ error: "unsupported_language", allowed: [...LANGUAGES] }, 400);
     }
@@ -83,10 +93,18 @@ const handler = withSupabase({ auth: "user" }, async (request: Request) => {
     if (typeof language === "string") outgoing.set("language", language);
 
     try {
-      const endpoint = route === "/scan/multi" ? "/vision/v1/scans/multi" : "/vision/v1/scans";
-      return await proxyResponse(await callValo(endpoint, apiKey, { method: "POST", body: outgoing }));
+      const endpoint = route === "/scan/multi"
+        ? "/vision/v1/scans/multi"
+        : "/vision/v1/scans";
+      return await proxyResponse(await callValo(endpoint, apiKey, {
+        method: "POST",
+        body: outgoing,
+      }));
     } catch {
-      return json({ error: "valo_unavailable", message: "ValoTCG could not be reached. Try again shortly." }, 502);
+      return json({
+        error: "valo_unavailable",
+        message: "ValoTCG could not be reached. Try again shortly.",
+      }, 502);
     }
   }
 
@@ -104,10 +122,14 @@ const handler = withSupabase({ auth: "user" }, async (request: Request) => {
       const value = url.searchParams.get(key);
       if (value) params.set(key, value);
     }
-    if (params.has("game") && !validGame(params.get("game"))) return json({ error: "invalid_game" }, 400);
-    if (params.has("language") && !LANGUAGES.has(params.get("language")!)) return json({ error: "unsupported_language" }, 400);
+    if (params.has("game") && !validGame(params.get("game"))) {
+      return json({ error: "invalid_game" }, 400);
+    }
+    if (params.has("language") && !LANGUAGES.has(params.get("language")!)) {
+      return json({ error: "unsupported_language" }, 400);
+    }
     try {
-      return await proxyResponse(await callValo(`/data/v1/editions?${params}`, apiKey));
+      return await proxyResponse(await callValo("/data/v1/editions?" + params, apiKey));
     } catch {
       return json({ error: "valo_unavailable" }, 502);
     }
@@ -125,27 +147,40 @@ const handler = withSupabase({ auth: "user" }, async (request: Request) => {
     if (!validGame(game)) return json({ error: "valid_game_required" }, 400);
     if (query && query.length > 80) return json({ error: "query_too_long" }, 400);
     if (language && !LANGUAGES.has(language)) return json({ error: "unsupported_language" }, 400);
-    if (editionId && !/^\\d+$/.test(editionId)) return json({ error: "invalid_edition_id" }, 400);
-    if (pageSize && (!/^\\d+$/.test(pageSize) || Number(pageSize) < 1 || Number(pageSize) > 100)) {
+    if (editionId && !/^\d+$/.test(editionId)) return json({ error: "invalid_edition_id" }, 400);
+    if (pageSize && (!/^\d+$/.test(pageSize) || Number(pageSize) < 1 || Number(pageSize) > 100)) {
       return json({ error: "invalid_page_size" }, 400);
     }
+
     params.set("game", game);
-    for (const [key, value] of [["q", query], ["language", language], ["edition_id", editionId], ["page_size", pageSize], ["cursor", cursor]] as const) {
+    for (const [key, value] of [
+      ["q", query],
+      ["language", language],
+      ["edition_id", editionId],
+      ["page_size", pageSize],
+      ["cursor", cursor],
+    ] as const) {
       if (value) params.set(key, value);
     }
+
     try {
-      return await proxyResponse(await callValo(`/data/v1/cards?${params}`, apiKey));
+      return await proxyResponse(await callValo("/data/v1/cards?" + params, apiKey));
     } catch {
       return json({ error: "valo_unavailable" }, 502);
     }
   }
 
-  const cardMatch = route.match(/^\\/cards\\/(\\d+)(?:\\/(prices))?$/);
-  if (request.method === "GET" && cardMatch) {
-    const cardId = cardMatch[1];
-    const suffix = cardMatch[2] === "prices" ? "/prices" : "";
+  const cardParts = route.split("/");
+  if (
+    request.method === "GET" &&
+    (cardParts.length === 2 || (cardParts.length === 3 && cardParts[2] === "prices")) &&
+    cardParts[0] === "" &&
+    /^\d+$/.test(cardParts[1])
+  ) {
+    const cardId = cardParts[1];
+    const suffix = cardParts[2] === "prices" ? "/prices" : "";
     try {
-      return await proxyResponse(await callValo(`/data/v1/cards/${cardId}${suffix}`, apiKey));
+      return await proxyResponse(await callValo("/data/v1/cards/" + cardId + suffix, apiKey));
     } catch {
       return json({ error: "valo_unavailable" }, 502);
     }
