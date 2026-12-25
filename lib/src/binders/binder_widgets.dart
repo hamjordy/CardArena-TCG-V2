@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 const _binderPanel = Color(0xFF111C30);
 const _binderLine = Color(0xFF344A68);
-const _binderBlue = Color(0xFF2868FF);
 const _binderMuted = Color(0xFF91A2B8);
 const _binderGold = Color(0xFFE2C36C);
 
