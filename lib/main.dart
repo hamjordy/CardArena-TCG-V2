@@ -9,7 +9,6 @@ class CardArenaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const violet = Color(0xFF9B72FF);
-    const cyan = Color(0xFF55DDF2);
     const surface = Color(0xFF121A2B);
     final scheme = ColorScheme.fromSeed(
       seedColor: violet,
