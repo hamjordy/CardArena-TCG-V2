@@ -25,7 +25,7 @@ void main() {
     await tester.pumpWidget(const CardArenaApp());
     await tester.tap(find.text('Scannen'));
     await tester.pumpAndSettle();
-    expect(find.text('AI-kaartscanner'), findsOneWidget);
+    expect(find.text('Scansessie'), findsOneWidget);
     await tester.tap(find.text('Binders'));
     await tester.pumpAndSettle();
     expect(find.text('Mijn binders'), findsOneWidget);
