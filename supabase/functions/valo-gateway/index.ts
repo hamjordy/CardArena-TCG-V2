@@ -171,7 +171,7 @@ const handler = withSupabase({ auth: "user" }, async (request: Request) => {
   }
 
   // Public app routes mirror Valo.Data: /cards/{id} and /cards/{id}/prices.
-  const cardRoute = route.match(/^\\/cards\\/(\\d+)(\\/prices)?$/);
+  const cardRoute = route.match(/^\/cards\/(\d+)(\/prices)?$/);
   if (request.method === "GET" && cardRoute) {
     const cardId = cardRoute[1];
     const suffix = cardRoute[2] ?? "";
