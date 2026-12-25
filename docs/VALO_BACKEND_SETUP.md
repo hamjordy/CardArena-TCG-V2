@@ -7,7 +7,7 @@ The ValoTCG API key must only exist in the Supabase Edge Function runtime. Never
 `CardArena Flutter app → authenticated Supabase Edge Function → ValoTCG API`
 
 The `valo-gateway` function:
-- Requires a signed-in Supabase user (`withSupabase({ auth: "user" })`).
+- Requires a signed-in Supabase user. The `withSupabase({ auth: "user" })` wrapper verifies the caller; platform JWT verification is disabled for this function only so the wrapper owns that check.
 - Reads `VALO_API_KEY` from the Edge Function environment.
 - Allows only the documented ValoTCG routes implemented in `index.ts`; it is not an open URL proxy.
 - Accepts JPEG, PNG, or WebP scan images up to 8 MB.
@@ -16,28 +16,25 @@ The `valo-gateway` function:
 
 ## One-time Supabase project setup
 
-Use a **new, dedicated Supabase project for CardArena TCG V2**. Do not reuse another app's project.
+Use a **new, dedicated Supabase project for CardArena TCG V2**. Do not reuse the existing `TCG CARD ARENA` project, which already contains the earlier PokéWallet integration, or another app's project.
 
-1. Create a project at [Supabase Dashboard](https://supabase.com/dashboard).
-2. Install the Supabase CLI and sign in:
+1. Create a dedicated project at [Supabase Dashboard](https://supabase.com/dashboard).
+2. In the new project, open **Edge Functions → Secrets**.
+3. Add a secret with Key `VALO_API_KEY` and Value your Valo Sandbox API key. Save it there. Do not paste the key into ChatGPT, GitHub, Flutter, or a committed file.
+4. Install the Supabase CLI and sign in:
    ```sh
    supabase login
    ```
-3. From the repository root, link the new project:
+5. From the repository root, link the new project:
    ```sh
-   supabase link --project-ref YOUR_CARD_ARENA_PROJECT_REF
+   supabase link --project-ref YOUR_CARD_ARENA_V2_PROJECT_REF
    ```
-4. Add the Valo Sandbox key as a server secret. Paste it only into your local terminal prompt:
-   ```sh
-   supabase secrets set VALO_API_KEY
-   ```
-   If your CLI version asks for a value inline, use `supabase secrets set VALO_API_KEY=YOUR_KEY` locally. Do not commit the command or value to a file, and do not send the key in chat.
-5. Deploy the gateway:
+6. Deploy the gateway:
    ```sh
    supabase functions deploy valo-gateway
    ```
 
-The function uses Supabase's authenticated-user verification. Do not disable authentication or deploy it as a public function.
+The function uses authenticated-user verification through `@supabase/server`. Do not remove that check or deploy it as a public function. The project must use an asymmetric JWT signing key supported by the current Supabase server SDK.
 
 ## Gateway routes
 
@@ -56,7 +53,7 @@ All routes require a valid signed-in Supabase user session.
 
 The deployed base URL is:
 
-`https://YOUR_CARD_ARENA_PROJECT_REF.supabase.co/functions/v1/valo-gateway`
+`https://YOUR_CARD_ARENA_V2_PROJECT_REF.supabase.co/functions/v1/valo-gateway`
 
 For scans, the client must send `multipart/form-data`. For catalogue and prices, use GET. The Flutter app must call these routes with the user's Supabase session JWT. Do not add `VALO_API_KEY` to any client request.
 
@@ -72,4 +69,4 @@ For scans, the client must send `multipart/form-data`. For catalogue and prices,
 
 ## Current implementation boundary
 
-This repository change adds the secure server gateway only. It does **not** deploy the function, create a Supabase project, configure secrets, add Supabase Auth screens, or connect the Flutter scanner yet. Those steps require the dedicated project and its public project URL/key; the Valo API key remains server-only.
+This repository change adds the secure server gateway only. It does **not** create or deploy the dedicated Supabase project, configure secrets, add Supabase Auth screens, or connect the Flutter scanner yet. Those steps require the new project's URL and publishable key; the Valo API key remains server-only.
