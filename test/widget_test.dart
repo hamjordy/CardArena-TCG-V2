@@ -1,10 +1,11 @@
+import 'dart:ui' show Size;
 import 'package:cardarena_tcg_v2/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('shows reference-led catalog without gameplay tools', (tester) async {
-    await tester.view.physicalSize = const Size(864, 1920);
-    await tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(864, 1920);
+    tester.view.devicePixelRatio = 1;
     await tester.pumpWidget(const CardArenaApp());
     expect(find.text('Pokémon'), findsOneWidget);
     expect(find.text('Nederlands'), findsOneWidget);
