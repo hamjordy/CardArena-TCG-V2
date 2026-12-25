@@ -25,27 +25,43 @@ permissions:
 
 jobs:
   validate-and-build:
-    runs-on: [self-hosted, Windows, X64]
+    # Public GitHub repositories can use GitHub-hosted standard runners
+    # without depending on an online self-hosted PC.
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Verify Flutter SDK
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Verify toolchain
         run: |
           flutter --version
           dart --version
-        shell: pwsh
+          java -version
+
       - name: Resolve dependencies
         run: flutter pub get
-        shell: pwsh
+
       - name: Static analysis
         run: flutter analyze --fatal-infos --fatal-warnings
-        shell: pwsh
+
       - name: Unit and widget tests
         run: flutter test --reporter expanded
-        shell: pwsh
+
       - name: Build debug APK
         run: flutter build apk --debug
-        shell: pwsh
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
