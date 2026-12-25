@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'dart:ui' show Size;
 import 'package:cardarena_tcg_v2/main.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +12,7 @@ void main() {
     expect(find.text('Nederlands'), findsOneWidget);
     for (final label in ['Alle', 'Kaarten', 'Sets', 'Sealed']) {
       // "Kaarten" is also used by the collection-stat label.
-      expect(find.text(label), findsOneWidget);
+      expect(find.text(label), findsAtLeastNWidgets(1));
     }
     expect(find.text('Zoek kaarten, sets, sealed...'), findsOneWidget);
     expect(find.text('Wedstrijden'), findsNothing);
