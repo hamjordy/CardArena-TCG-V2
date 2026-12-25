@@ -9,9 +9,9 @@ The product may target the breadth and quality of professional binder-management
 CardArena is exclusively a professional trading-card collection manager. Never add match tracking, life/score counters, turn timers, tournaments, battle screens or deck-play utilities. Core areas: discovery, scanning, collections, binders, set completion, European market value, wishlist, trading and graded-card records.
 
 ## Providers
-- Valo.Vision is the intended AI recognition engine. Verify official API documentation, endpoint/schema, supported games/languages, image limits, authentication, rate limits, privacy, licensing and pricing before production integration.
+- Valo.Vision is the AI recognition engine. Single-card recognition uses POST /vision/v1/scans; binder-page recognition uses POST /vision/v1/scans/multi (up to 12 readable cards per photo). Both use multipart image + game and optional language, Bearer authentication, JPEG/PNG/WebP, max 8 MB and 40 MP, shortest side at least 480 px. Parse matched/ambiguous/no_match/rejected, candidate ids, finish_confidence and latency. Treat score as visual similarity, never a probability. Ambiguous results require human selection. Valo.Vision identifies only; do not use Valo.Data as a catalog or price provider without explicit approval. Reconcile confirmed cards against PokéWallet.
 - PokéWallet is the sole external catalog and market-data provider. Do not add Valo.Data, TCGdex, TCGPlayer direct, Cardmarket direct or another catalog/price provider without explicit approval.
-- Provider secrets must stay on a secure backend and never ship in the app.
+- Provider secrets must stay on a secure backend and never ship in the app. Valo.Vision photos are processed in memory according to its API docs; do not persist scan photos unless the user explicitly chooses to save them.
 - Scanner outcomes: matched, ambiguous, no_match, unavailable, invalid_image, rate_limited, error. User confirms every match; ambiguous results require selection. Manual search remains available.
 
 ## App requirements
@@ -19,7 +19,7 @@ CardArena is exclusively a professional trading-card collection manager. Never a
 - Dutch and English initially; localization-ready.
 - Original dark-luxury design: charcoal, deep navy, violet, cyan, restrained gold.
 - Multi-TCG registry for Pokémon, One Piece, Yu-Gi-Oh!, Magic: The Gathering, Disney Lorcana, Dragon Ball and other games only when PokéWallet and Valo.Vision actually support them.
-- Multiple collections and binders, custom covers, game/set/language/rarity filters, quantities, owned/missing/duplicate states, favorites, trade flags, import/export and secure sharing.
+- Multiple collections and binders with custom covers/themes, sections, page layouts, pocket positions, reorder/move cards, card quantities, owned/missing/duplicate states, favorites, trade flags, tags/notes, acquisition date/cost, condition, language, finish/variant, rarity and set filters, binder-specific set completion and value, search/sort, import/export, backup/restore and permission-controlled sharing. Binder-page scanning must support a multi-card photo workflow, with every candidate reviewed before insertion.
 - Wishlist, missing-card lists, trade binder/offers/comparison/history.
 - Portfolio value, price history, per-binder/per-set values, acquisition costs and profit/loss only where real provider data supports it.
 - Graded records: grader, grade, certificate, front/back photos and value when available. Scanner output is not authentication or an official grade.
