@@ -2,19 +2,26 @@ import 'package:cardarena_tcg_v2/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('shows collector navigation without gameplay tools', (tester) async {
+  testWidgets('shows reference-led catalog without gameplay tools', (tester) async {
+    await tester.view.physicalSize = const Size(864, 1920);
+    await tester.view.devicePixelRatio = 1;
     await tester.pumpWidget(const CardArenaApp());
-    expect(find.text('CardArena'), findsOneWidget);
-    expect(find.text('Collectieoverzicht'), findsOneWidget);
-    for (final label in ['Home', 'Scannen', 'Binders', 'Waarde', 'Wishlist']) {
+    expect(find.text('Pokémon'), findsOneWidget);
+    expect(find.text('Nederlands'), findsOneWidget);
+    for (final label in ['Alle', 'Kaarten', 'Sets', 'Sealed']) {
       expect(find.text(label), findsOneWidget);
     }
+    expect(find.text('Zoek kaarten, sets, sealed...'), findsOneWidget);
     expect(find.text('Wedstrijden'), findsNothing);
     expect(find.text('Counter'), findsNothing);
     expect(find.text('Toernooien'), findsNothing);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
   });
 
   testWidgets('opens scanner, binders and portfolio sections', (tester) async {
+    await tester.view.physicalSize = const Size(864, 1920);
+    await tester.view.devicePixelRatio = 1;
     await tester.pumpWidget(const CardArenaApp());
     await tester.tap(find.text('Scannen'));
     await tester.pumpAndSettle();
@@ -25,5 +32,7 @@ void main() {
     await tester.tap(find.text('Waarde'));
     await tester.pumpAndSettle();
     expect(find.text('Collectiewaarde'), findsOneWidget);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
   });
 }
