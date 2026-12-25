@@ -338,10 +338,12 @@ class _ScannerPageState extends State<_ScannerPage> {
   }
 
   Future<void> _loadPrices(Map<String, dynamic> candidate) async {
-    final card = candidate['card'];
-    final id = card is Map ? int.tryParse('${card['card_id']}') : null;
-    if (id == null) {
-      setState(() => _error = 'ValoTCG gaf geen geldig kaartnummer terug.');
+    final rawCard = candidate['card'];
+    final card = rawCard is Map ? Map<String, dynamic>.from(rawCard) : candidate;
+    final rawId = card['card_id'] ?? card['id'] ?? candidate['card_id'] ?? candidate['id'];
+    final id = rawId is num ? rawId.toInt() : int.tryParse(rawId?.toString() ?? '');
+    if (id == null || id <= 0) {
+      setState(() => _error = 'ValoTCG gaf geen geldig kaart-ID terug. Controleer de scanmatch.');
       return;
     }
     setState(() { _loadingPrices = true; _error = null; _prices = null; });
@@ -365,17 +367,24 @@ class _ScannerPageState extends State<_ScannerPage> {
   }
 
   List<Map<String, dynamic>> get _availablePrices {
-    final raw = _prices?['prices'];
+    final root = _prices;
+    if (root == null) return const [];
+    final data = root['data'] is Map
+        ? Map<String, dynamic>.from(root['data'] as Map)
+        : root;
+    final raw = data['prices'] ?? data['quotes'];
     if (raw is! List) return const [];
     return raw.whereType<Map>()
         .map((item) => Map<String, dynamic>.from(item))
-        .where((item) => item['status'] == 'available' && item['amount'] is num)
+        .where((item) => item['status'] == 'available' &&
+            (item['amount'] is num || item['amount_eur'] is num))
         .toList();
   }
 
   String _money(Map<String, dynamic> price) {
-    final amount = (price['amount'] as num).toDouble();
-    final currency = price['currency']?.toString() ?? '';
+    final useEur = price['amount_eur'] is num && price['currency']?.toString() != 'EUR';
+    final amount = ((useEur ? price['amount_eur'] : price['amount']) as num).toDouble();
+    final currency = useEur ? 'EUR' : (price['currency']?.toString() ?? '');
     return NumberFormat.currency(locale: 'nl_NL', name: currency, symbol: currency == 'EUR' ? '€' : currency).format(amount);
   }
 
@@ -456,7 +465,12 @@ class _ScannerPageState extends State<_ScannerPage> {
         const SizedBox(height: 8),
         if (_availablePrices.isEmpty)
           Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
-            child: const Text('Voor deze kaart zijn momenteel geen actuele prijsnoteringen beschikbaar.', style: TextStyle(color: muted)))
+            child: Text(
+              _prices?['prices'] is List || (_prices?['data'] is Map && (_prices!['data'] as Map)['prices'] is List)
+                  ? 'ValoTCG heeft de prijsgegevens teruggegeven, maar er zijn geen actuele noteringen met een beschikbaar bedrag.'
+                  : 'De prijsaanvraag is gelukt, maar ValoTCG stuurde een onverwachte prijsstructuur terug. Probeer het opnieuw of controleer later.',
+              style: const TextStyle(color: muted),
+            ))
         else
           ..._availablePrices.map((price) => Container(
             margin: const EdgeInsets.only(bottom: 8),
@@ -507,7 +521,10 @@ class _CandidateTile extends StatelessWidget {
           Text('Nr. ${card['number'] ?? '—'} · ${edition ?? 'Set onbekend'}', style: const TextStyle(color: muted, fontSize: 12)),
           Text('Taal: ${card['language'] ?? '—'} · Score: ${score ?? '—'}', style: const TextStyle(color: muted, fontSize: 11)),
           const SizedBox(height: 6),
-          TextButton(onPressed: onConfirm, child: const Text('Bevestig kaart & haal prijzen op')),
+          TextButton(
+            onPressed: onConfirm,
+            child: Text(onConfirm == null ? 'Prijzen ophalen…' : 'Bevestig kaart & haal prijzen op'),
+          ),
         ])),
       ]));
   }
