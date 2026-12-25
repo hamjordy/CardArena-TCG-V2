@@ -1,10 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'src/binders/binder_widgets.dart';
 
 const bg = Color(0xFF080D17), panel = Color(0xFF111C30), panel2 = Color(0xFF17243A);
 const line = Color(0xFF344A68), blue = Color(0xFF2868FF), muted = Color(0xFF91A2B8), gold = Color(0xFFE2C36C);
 
-void main() => runApp(const CardArenaApp());
+const supabaseUrl = 'https://ksfndiwercwftogfeqlm.supabase.co';
+const supabasePublishableKey = 'sb_publishable_euJ--wLEXFc9VnNI3H_LLw_sJa6hiCg';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Supabase.initialize(url: supabaseUrl, publishableKey: supabasePublishableKey);
+  runApp(const CardArenaApp());
+}
 
 class CardArenaApp extends StatelessWidget {
   const CardArenaApp({super.key});
@@ -15,7 +23,96 @@ class CardArenaApp extends StatelessWidget {
       scaffoldBackgroundColor: bg,
       colorScheme: ColorScheme.fromSeed(seedColor: blue, brightness: Brightness.dark, surface: panel),
       navigationBarTheme: NavigationBarThemeData(backgroundColor: panel, indicatorColor: blue.withValues(alpha: .18))),
-    home: const CollectorShell(),
+    home: const _AuthGate(),
+  );
+}
+
+
+class _AuthGate extends StatelessWidget {
+  const _AuthGate();
+  @override
+  Widget build(BuildContext context) => StreamBuilder<AuthState>(
+    stream: Supabase.instance.client.auth.onAuthStateChange,
+    builder: (context, snapshot) {
+      if (Supabase.instance.client.auth.currentSession != null) return const CollectorShell();
+      return const _AuthPage();
+    },
+  );
+}
+
+class _AuthPage extends StatefulWidget {
+  const _AuthPage();
+  @override
+  State<_AuthPage> createState() => _AuthPageState();
+}
+
+class _AuthPageState extends State<_AuthPage> {
+  final email = TextEditingController();
+  final password = TextEditingController();
+  bool creating = false;
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() { email.dispose(); password.dispose(); super.dispose(); }
+
+  Future<void> submit() async {
+    if (email.text.trim().isEmpty || password.text.length < 8) {
+      setState(() => error = 'Vul een e-mailadres en een wachtwoord van minimaal 8 tekens in.');
+      return;
+    }
+    setState(() { busy = true; error = null; });
+    try {
+      final auth = Supabase.instance.client.auth;
+      if (creating) {
+        await auth.signUp(email: email.text.trim(), password: password.text);
+      } else {
+        await auth.signInWithPassword(email: email.text.trim(), password: password.text);
+      }
+    } on AuthException catch (e) {
+      if (mounted) setState(() => error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => error = 'Inloggen is niet gelukt. Controleer je verbinding en probeer opnieuw.');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(child: Center(child: SingleChildScrollView(
+      padding: const EdgeInsets.all(26),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Icon(Icons.style, color: gold, size: 54),
+            const SizedBox(height: 18),
+            const Text('CARDARENA', textAlign: TextAlign.center, style: TextStyle(letterSpacing: 3, fontWeight: FontWeight.w900, fontSize: 13, color: gold)),
+            const SizedBox(height: 8),
+            const Text('Jouw collectie.\nVolledig in beeld.', textAlign: TextAlign.center, style: TextStyle(fontSize: 30, height: 1.15, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 30),
+            TextField(controller: email, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email], decoration: const InputDecoration(labelText: 'E-mailadres', prefixIcon: Icon(Icons.email_outlined))),
+            const SizedBox(height: 12),
+            TextField(controller: password, obscureText: true, autofillHints: [creating ? AutofillHints.newPassword : AutofillHints.password], decoration: const InputDecoration(labelText: 'Wachtwoord', prefixIcon: Icon(Icons.lock_outline))),
+            if (error != null) ...[
+              const SizedBox(height: 12),
+              Text(error!, style: const TextStyle(color: Colors.redAccent)),
+            ],
+            const SizedBox(height: 20),
+            FilledButton(onPressed: busy ? null : submit, child: Padding(
+              padding: const EdgeInsets.all(13),
+              child: Text(busy ? 'Even geduld…' : creating ? 'Account aanmaken' : 'Inloggen'),
+            )),
+            TextButton(onPressed: busy ? null : () => setState(() { creating = !creating; error = null; }),
+              child: Text(creating ? 'Ik heb al een account — inloggen' : 'Nieuw bij CardArena? Account aanmaken')),
+            const SizedBox(height: 12),
+            const Text('Beveiligde verbinding via Supabase. Je ValoTCG API-sleutel blijft op de server.', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12, height: 1.4)),
+          ],
+        ),
+      ),
+    ))),
   );
 }
 
