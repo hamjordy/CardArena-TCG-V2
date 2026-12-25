@@ -54,8 +54,23 @@ const handler = withSupabase({ auth: "user" }, async (request: Request) => {
 
   const url = new URL(request.url);
   const prefix = "/functions/v1/valo-gateway";
-  const route = (url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) : url.pathname)
-    .replace(/\/+$/, "") || "/";
+  const pathname = url.pathname.replace(/\/+$/, "") || "/";
+  const prefixIndex = pathname.lastIndexOf(prefix);
+  let route = prefixIndex >= 0
+    ? pathname.slice(prefixIndex + prefix.length)
+    : pathname;
+  route = route.replace(/\/+$/, "") || "/";
+  // Supabase's function wrapper may expose either the full invoke path or
+  // the function-relative path. Normalize both forms before route matching.
+  if (route.endsWith("/scan/multi")) route = "/scan/multi";
+  else if (route.endsWith("/scan")) route = "/scan";
+  else if (route.endsWith("/games")) route = "/games";
+  else if (route.endsWith("/editions")) route = "/editions";
+  else if (route.endsWith("/cards/search")) route = "/cards/search";
+  else {
+    const cardSuffix = route.match(/\/cards\/(\d+)(\/prices)?$/);
+    if (cardSuffix) route = "/cards/" + cardSuffix[1] + (cardSuffix[2] ?? "");
+  }
 
   if (route === "/health" && request.method === "GET") {
     return json({ status: "ok", provider: "ValoTCG", gateway: "ready" });
@@ -96,10 +111,18 @@ const handler = withSupabase({ auth: "user" }, async (request: Request) => {
       const endpoint = route === "/scan/multi"
         ? "/vision/v1/scans/multi"
         : "/vision/v1/scans";
-      return await proxyResponse(await callValo(endpoint, apiKey, {
+      const upstream = await callValo(endpoint, apiKey, {
         method: "POST",
         body: outgoing,
+      });
+      console.log(JSON.stringify({
+        event: "valo_upstream_response",
+        route,
+        upstream_path: endpoint,
+        status: upstream.status,
+        request_id: upstream.headers.get("x-request-id"),
       }));
+      return await proxyResponse(upstream);
     } catch {
       return json({
         error: "valo_unavailable",
@@ -182,7 +205,8 @@ const handler = withSupabase({ auth: "user" }, async (request: Request) => {
     }
   }
 
-  return json({ error: "not_found" }, 404);
+  console.warn(JSON.stringify({ event: "gateway_route_not_found", method: request.method, pathname: url.pathname, route }));
+  return json({ error: "gateway_route_not_found", message: "CardArena gateway route was not matched.", method: request.method, path: url.pathname, normalized_route: route }, 404);
 });
 
 export default { fetch: handler };
