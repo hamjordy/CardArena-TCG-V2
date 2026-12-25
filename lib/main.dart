@@ -295,7 +295,7 @@ class _ScannerPageState extends State<_ScannerPage> {
 
   Future<void> _choose(ImageSource source) async {
     try {
-      final image = await _picker.pickImage(source: source, imageQuality: 92, maxWidth: 2400);
+      final image = await _picker.pickImage(source: source, imageQuality: 80, maxWidth: 1600);
       if (image == null || !mounted) return;
       final bytes = await image.length();
       if (bytes > 8 * 1024 * 1024) {
