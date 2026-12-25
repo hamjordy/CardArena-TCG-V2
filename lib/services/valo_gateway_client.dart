@@ -52,16 +52,27 @@ class ValoGatewayClient {
     if (language != null && language.isNotEmpty) {
       request.fields['language'] = language;
     }
-    request.files.add(await http.MultipartFile.fromPath('image', image.path));
-
     try {
-      final streamed = await _http.send(request).timeout(const Duration(seconds: 45));
+      // Read the selected photo into memory before opening the network request.
+      // This avoids Android content-URI/file-stream interruptions during multipart upload.
+      final bytes = await image.readAsBytes();
+      if (bytes.isEmpty) {
+        throw const ValoGatewayException('De gekozen foto bevat geen afbeeldingsgegevens.');
+      }
+      request.files.add(http.MultipartFile.fromBytes(
+        'image',
+        bytes,
+        filename: image.name.isEmpty ? 'card-image.jpg' : image.name,
+      ));
+      final streamed = await _http.send(request).timeout(const Duration(seconds: 90));
       final response = await http.Response.fromStream(streamed);
       return _decode(response);
     } on ValoGatewayException {
       rethrow;
     } catch (error) {
-      throw ValoGatewayException('De scanverbinding is mislukt: $error');
+      throw ValoGatewayException(
+        'Upload naar Valo.Vision is afgebroken. Controleer je internetverbinding en probeer opnieuw. ($error)',
+      );
     }
   }
 
