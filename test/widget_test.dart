@@ -25,7 +25,7 @@ void main() {
   testWidgets('opens scanner, binders and portfolio sections', (tester) async {
     tester.view.physicalSize = const Size(864, 1920);
     tester.view.devicePixelRatio = 1;
-    await tester.pumpWidget(const CardArenaApp());
+    await tester.pumpWidget(const MaterialApp(home: CollectorShell()));
     await tester.tap(find.text('Scannen'));
     await tester.pumpAndSettle();
     expect(find.text('Scansessie'), findsOneWidget);
