@@ -151,9 +151,63 @@ class _Stat extends StatelessWidget {
 class _ScannerPage extends StatelessWidget {
   const _ScannerPage();
   @override
-  Widget build(BuildContext context) => const _InfoPage(icon: Icons.center_focus_strong, title: 'AI-kaartscanner',
-    description: 'Scan kaarten, controleer de herkende kaart en bevestig de juiste taal, set en uitvoering voordat deze aan jouw collectie wordt toegevoegd.',
-    note: 'Valo.Vision wordt de herkenningsengine. De live API-koppeling en camerasessie zijn nog niet geïmplementeerd.');
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 28), children: [
+    Row(children: [
+      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Scansessie', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
+        SizedBox(height: 4), Text('Deze sessie', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+      ])),
+      IconButton(onPressed: () {}, icon: const Icon(Icons.close, size: 28)),
+    ]),
+    const SizedBox(height: 18),
+    Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(24), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF17294A), Color(0xFF111C30)]), border: Border.all(color: line)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: const [Expanded(child: Text('Sessiewaarde', style: TextStyle(color: gold, fontSize: 17, fontWeight: FontWeight.w700))),
+          Icon(Icons.circle, color: Color(0xFF28B879), size: 10), SizedBox(width: 7), Text('Scanmodus', style: TextStyle(color: muted, fontWeight: FontWeight.w600))]),
+        const SizedBox(height: 12), const Text('€ —', style: TextStyle(color: gold, fontSize: 48, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 5), const Text('Nog geen kaarten gescand', style: TextStyle(color: Color(0xFFE7DEC9), fontSize: 17)),
+        const Divider(height: 30, color: line),
+        const Row(children: [Icon(Icons.auto_awesome, color: gold), SizedBox(width: 10), Expanded(child: Text('Nieuwe kaarten in je collectie', style: TextStyle(fontWeight: FontWeight.w700)))]),
+        const SizedBox(height: 16),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          _SessionChip(label: 'Controleren  0', selected: true),
+          _SessionChip(label: 'Alles  0'),
+          _SessionChip(label: 'In afwachting  0'),
+        ]),
+      ]),
+    ),
+    const SizedBox(height: 20),
+    Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: line)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [Expanded(child: Text('Foto’s van deze sessie', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800))), Chip(label: Text('Lokaal'))]),
+        const SizedBox(height: 12),
+        Container(height: 92, width: double.infinity, decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14)),
+          child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.photo_library_outlined, color: muted, size: 28), SizedBox(height: 5), Text('Je scans verschijnen hier', style: TextStyle(color: muted))])),
+        const SizedBox(height: 12),
+        const Text('Sessiebeelden blijven lokaal op dit toestel totdat je ze bewust opslaat.', style: TextStyle(color: muted, height: 1.4)),
+      ]),
+    ),
+    const SizedBox(height: 20),
+    const Text('Scanresultaten', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+    const SizedBox(height: 10),
+    Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: line)),
+      child: const Row(children: [Icon(Icons.check_circle_outline, color: muted), SizedBox(width: 12), Expanded(child: Text('Nog geen resultaten. Start een scan om herkende kaarten hier te controleren.', style: TextStyle(color: muted, height: 1.4)))])),
+    const SizedBox(height: 20),
+    OutlinedButton.icon(onPressed: null, icon: const Icon(Icons.center_focus_strong), label: const Text('Doorgaan met scannen')),
+    const SizedBox(height: 8),
+    OutlinedButton.icon(onPressed: null, icon: const Icon(Icons.refresh), label: const Text('Nieuwe sessie')),
+    const SizedBox(height: 12),
+    const Text('Valo.Vision wordt de herkenningsengine. De camera- en API-koppeling zijn nog niet actief.', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12)),
+  ]);
+}
+class _SessionChip extends StatelessWidget {
+  const _SessionChip({required this.label, this.selected = false});
+  final String label; final bool selected;
+  @override
+  Widget build(BuildContext context) => Container(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+    decoration: BoxDecoration(color: selected ? blue : panel2, borderRadius: BorderRadius.circular(13), border: Border.all(color: line)),
+    child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)));
 }
 class _BindersPage extends StatelessWidget {
   const _BindersPage();
