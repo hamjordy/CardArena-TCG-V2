@@ -46,6 +46,7 @@ class _BindersPageState extends State<BindersPage> {
   final _repo = CollectionRepository();
   late Future<List<Map<String, dynamic>>> _binders;
   String _filter = 'Alle';
+  bool _creatingBinder = false;
 
   @override
   void initState() {
@@ -56,6 +57,7 @@ class _BindersPageState extends State<BindersPage> {
   void _reload() => _binders = _repo.getBinders();
 
   Future<void> _createBinder() async {
+    if (_creatingBinder) return;
     final name = TextEditingController();
     String game = 'Pokémon';
     final result = await showDialog<bool>(
@@ -76,19 +78,44 @@ class _BindersPageState extends State<BindersPage> {
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuleren')),
-          FilledButton(onPressed: () => Navigator.pop(context, name.text.trim().isNotEmpty), child: const Text('Binder maken')),
+          FilledButton(
+            onPressed: () {
+              if (name.text.trim().isEmpty) return;
+              Navigator.pop(context, true);
+            },
+            child: const Text('Binder maken'),
+          ),
         ],
       )),
     );
     if (result != true || !mounted) { name.dispose(); return; }
+    setState(() => _creatingBinder = true);
+    var saved = false;
     try {
       await _repo.createBinder(name: name.text.trim(), game: _gameSlug(game));
-      if (mounted) setState(_reload);
+      saved = true;
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Binder maken mislukt: $e')));
-    } finally {
-      name.dispose();
+      if (mounted) {
+        final detail = e is PostgrestException
+            ? '${e.message} (code: ${e.code ?? 'onbekend'})'
+            : e.toString();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Binder opslaan mislukt: $detail')),
+        );
+      }
     }
+    if (saved && mounted) {
+      setState(() {
+        _binders = _repo.getBinders();
+        _creatingBinder = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Binder is opgeslagen.')),
+      );
+    } else if (mounted) {
+      setState(() => _creatingBinder = false);
+    }
+    name.dispose();
   }
 
   void _openBinder(Map<String, dynamic> binder) {
@@ -114,7 +141,7 @@ class _BindersPageState extends State<BindersPage> {
             Text('JOUW COLLECTIE', style: TextStyle(color: _binderGold, fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w800)),
             SizedBox(height: 5), Text('Mijn binders', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
           ])),
-          FilledButton.icon(onPressed: _createBinder, icon: const Icon(Icons.add), label: const Text('Nieuwe')),
+          FilledButton.icon(onPressed: _creatingBinder ? null : _createBinder, icon: _creatingBinder ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add), label: Text(_creatingBinder ? 'Opslaan…' : 'Nieuwe')),
         ]),
         const SizedBox(height: 18),
         const Text('Je binders worden veilig aan je account gekoppeld en blijven bewaard wanneer je opnieuw inlogt.', style: TextStyle(color: _binderMuted, height: 1.5)),
@@ -137,7 +164,7 @@ class _BindersPageState extends State<BindersPage> {
               const SizedBox(height: 8),
               const Text('Maak aparte binders voor sets, favoriete kaarten of complete kaartspellen.', textAlign: TextAlign.center, style: TextStyle(color: _binderMuted)),
               const SizedBox(height: 16),
-              FilledButton.icon(onPressed: _createBinder, icon: const Icon(Icons.add), label: const Text('Maak een binder')),
+              FilledButton.icon(onPressed: _creatingBinder ? null : _createBinder, icon: const Icon(Icons.add), label: Text(_creatingBinder ? 'Opslaan…' : 'Maak een binder')),
             ]))
         else ...filtered.map((binder) => Padding(
           padding: const EdgeInsets.only(bottom: 12),
