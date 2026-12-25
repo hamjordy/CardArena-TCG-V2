@@ -88,6 +88,25 @@ jobs:
           test -f android/gradlew
           ls -la android/app
 
+      - name: Diagnose legacy Android embedding references
+        run: |
+          echo "Checking generated Android host files..."
+          grep -RInE 'io\\.flutter\\.app|PluginRegistry\\.Registrar|registerWith\\(' android lib || true
+          echo "Checking resolved Flutter plugins..."
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path(".flutter-plugins-dependencies")
+          if p.exists():
+              data = json.loads(p.read_text())
+              for plugin in data.get("plugins", {}).get("android", []):
+                  print(f"{plugin.get('name')}: {plugin.get('path')}")
+          else:
+              print("No .flutter-plugins-dependencies file found")
+          PY
+          echo "Searching package cache for v1 embedding APIs..."
+          grep -RIlE 'io\\.flutter\\.app|PluginRegistry\\.Registrar' "$PUB_CACHE/hosted/pub.dev" --include='*.java' --include='*.kt' 2>/dev/null | head -80 || true
+
       - name: Build debug APK
         run: flutter build apk --debug
 
