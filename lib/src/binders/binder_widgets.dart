@@ -71,8 +71,6 @@ class _BindersPageState extends State<BindersPage> {
   Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
     future: _binders,
     builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-      if (snapshot.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Binders laden mislukt: ${snapshot.error}')));
       final all = snapshot.data ?? const <Map<String, dynamic>>[];
       final filtered = all.where((b) {
         final game = b['game']?.toString() ?? '';
@@ -94,7 +92,11 @@ class _BindersPageState extends State<BindersPage> {
             ChoiceChip(label: Text(item), selected: _filter == item, onSelected: (_) => setState(() => _filter = item)),
         ]),
         const SizedBox(height: 16),
-        if (filtered.isEmpty)
+        if (snapshot.connectionState == ConnectionState.waiting)
+          const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
+        else if (snapshot.hasError)
+          Padding(padding: const EdgeInsets.all(20), child: Text('Binders laden mislukt: ${snapshot.error}'))
+        else if (filtered.isEmpty)
           Container(padding: const EdgeInsets.all(24), decoration: BoxDecoration(color: _binderPanel, borderRadius: BorderRadius.circular(22), border: Border.all(color: _binderLine)),
             child: Column(children: [
               const Icon(Icons.auto_stories, size: 54, color: _binderGold),
