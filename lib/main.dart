@@ -113,7 +113,7 @@ class _CatalogHomeState extends State<_CatalogHome> {
       Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: line)),
         child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Catalogus wordt gekoppeld', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
-          SizedBox(height: 6), Text('Setnamen, kaarten en afbeeldingen verschijnen zodra de PokéWallet-catalogusdata is ingeladen. We tonen hier geen verzonnen sets.', style: TextStyle(color: muted, height: 1.45)),
+          SizedBox(height: 6), Text('Setnamen, kaarten en afbeeldingen verschijnen zodra de Valo.Data-catalogus is gekoppeld. We tonen hier geen verzonnen sets.', style: TextStyle(color: muted, height: 1.45)),
         ])),
     ])),
   )]);
@@ -199,7 +199,7 @@ class _ScannerPage extends StatelessWidget {
     const SizedBox(height: 8),
     OutlinedButton.icon(onPressed: null, icon: const Icon(Icons.refresh), label: const Text('Nieuwe sessie')),
     const SizedBox(height: 12),
-    const Text('Valo.Vision wordt de herkenningsengine. De camera- en API-koppeling zijn nog niet actief.', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12)),
+    const Text('Valo.Vision wordt de herkenningsengine. De camera- en beveiligde Valo.Vision API-koppeling zijn nog niet actief.', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12)),
   ]);
 }
 class _SessionChip extends StatelessWidget {
@@ -214,8 +214,8 @@ class _PortfolioPage extends StatelessWidget {
   const _PortfolioPage();
   @override
   Widget build(BuildContext context) => const _InfoPage(icon: Icons.query_stats, title: 'Collectiewaarde',
-    description: 'Bekijk Europese Cardmarket-prijzen in EUR per kaart, set en binder, met prijsbron en update-datum.',
-    note: 'Prijsdata komt uitsluitend van PokéWallet. Ontbrekende prijzen blijven onbekend, nooit € 0,00.');
+    description: 'Bekijk beschikbare Valo.Data-marktprijzen, waaronder Cardmarket EUR, per kaart, set en binder, met prijsbron en update-datum.',
+    note: 'Catalogus- en prijsdata komt uitsluitend van Valo.Data binnen het ValoTCG-platform. Ontbrekende prijzen blijven onbekend, nooit € 0,00.');
 }
 class _WishlistPage extends StatelessWidget {
   const _WishlistPage();
