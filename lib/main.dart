@@ -1,254 +1,187 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+
+const bg = Color(0xFF080D17), panel = Color(0xFF111C30), panel2 = Color(0xFF17243A);
+const line = Color(0xFF344A68), blue = Color(0xFF2868FF), muted = Color(0xFF91A2B8), gold = Color(0xFFE2C36C);
 
 void main() => runApp(const CardArenaApp());
 
 class CardArenaApp extends StatelessWidget {
   const CardArenaApp({super.key});
-
   @override
-  Widget build(BuildContext context) {
-    const violet = Color(0xFF9B72FF);
-    const surface = Color(0xFF121A2B);
-    final scheme = ColorScheme.fromSeed(
-      seedColor: violet,
-      brightness: Brightness.dark,
-      surface: surface,
-    );
-
-    return MaterialApp(
-      title: 'CardArena TCG',
-      debugShowCheckedModeBanner: false,
-      supportedLocales: const [Locale('nl'), Locale('en')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: scheme,
-        scaffoldBackgroundColor: const Color(0xFF090D18),
-        cardColor: surface,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF090D18),
-          foregroundColor: Colors.white,
-        ),
-        navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: surface,
-          indicatorColor: violet.withValues(alpha: 0.22),
-          labelTextStyle: const WidgetStatePropertyAll(
-            TextStyle(fontWeight: FontWeight.w600),
-          ),
-        ),
-      ),
-      home: const CollectorShell(),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'CardArena TCG', debugShowCheckedModeBanner: false,
+    theme: ThemeData(useMaterial3: true, brightness: Brightness.dark,
+      scaffoldBackgroundColor: bg,
+      colorScheme: ColorScheme.fromSeed(seedColor: blue, brightness: Brightness.dark, surface: panel),
+      navigationBarTheme: NavigationBarThemeData(backgroundColor: panel, indicatorColor: blue.withValues(alpha: .18))),
+    home: const CollectorShell(),
+  );
 }
 
 class CollectorShell extends StatefulWidget {
   const CollectorShell({super.key});
-
   @override
   State<CollectorShell> createState() => _CollectorShellState();
 }
-
 class _CollectorShellState extends State<CollectorShell> {
-  int _index = 0;
-
-  static const _pages = [
-    _DashboardPage(),
-    _ScannerPage(),
-    _BindersPage(),
-    _PortfolioPage(),
-    _WishlistPage(),
-  ];
-
+  int index = 0;
+  static const pages = [_CatalogHome(), _ScannerPage(), _BindersPage(), _PortfolioPage(), _WishlistPage()];
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.auto_awesome, color: Color(0xFF9B72FF)),
-            SizedBox(width: 10),
-            Text('CardArena', style: TextStyle(fontWeight: FontWeight.w800)),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Profiel en instellingen',
-            onPressed: () {},
-            icon: const Icon(Icons.account_circle_outlined),
-          ),
-        ],
-      ),
-      body: SafeArea(child: IndexedStack(index: _index, children: _pages)),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (value) => setState(() => _index = value),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.center_focus_weak), selectedIcon: Icon(Icons.center_focus_strong), label: 'Scannen'),
-          NavigationDestination(icon: Icon(Icons.auto_stories_outlined), selectedIcon: Icon(Icons.auto_stories), label: 'Binders'),
-          NavigationDestination(icon: Icon(Icons.query_stats_outlined), selectedIcon: Icon(Icons.query_stats), label: 'Waarde'),
-          NavigationDestination(icon: Icon(Icons.favorite_border), selectedIcon: Icon(Icons.favorite), label: 'Wishlist'),
-        ],
-      ),
-    );
-  }
-}
-
-class _DashboardPage extends StatelessWidget {
-  const _DashboardPage();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-      children: [
-        const _PremiumHero(),
-        const SizedBox(height: 24),
-        Text('Collectieoverzicht', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
-        const Row(children: [
-          Expanded(child: _StatTile(icon: Icons.style_outlined, label: 'Kaarten', value: '—')),
-          SizedBox(width: 12),
-          Expanded(child: _StatTile(icon: Icons.euro, label: 'Marktwaarde', value: '—')),
-        ]),
-        const SizedBox(height: 12),
-        const Row(children: [
-          Expanded(child: _StatTile(icon: Icons.grid_view_rounded, label: 'Sets', value: '—')),
-          SizedBox(width: 12),
-          Expanded(child: _StatTile(icon: Icons.inventory_2_outlined, label: 'Binders', value: '—')),
-        ]),
-        const SizedBox(height: 24),
-        Text('Jouw verzamelingen', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
-        const _FeatureRow(icon: Icons.auto_stories, title: 'Digitale binders', subtitle: 'Organiseer kaarten in jouw eigen stijl'),
-        const _FeatureRow(icon: Icons.manage_search, title: 'Ontdek kaarten en sets', subtitle: 'Doorzoek historische catalogi en printvarianten'),
-        const _FeatureRow(icon: Icons.swap_horiz, title: 'Ruilen en verlanglijst', subtitle: 'Houd bij wat je zoekt en wilt ruilen'),
-      ],
-    );
-  }
-}
-
-class _PremiumHero extends StatelessWidget {
-  const _PremiumHero();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(24),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(26),
-      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-        colors: [Color(0xFF30204F), Color(0xFF132D42), Color(0xFF121A2B)]),
-      border: Border.all(color: const Color(0xFF9B72FF).withValues(alpha: 0.38)),
-      boxShadow: [BoxShadow(color: const Color(0xFF8055E8).withValues(alpha: 0.12), blurRadius: 28, offset: const Offset(0, 12))],
-    ),
-    child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('THE COLLECTOR EXPERIENCE', style: TextStyle(color: Color(0xFF55DDF2), letterSpacing: 2, fontSize: 10, fontWeight: FontWeight.w800)),
-      SizedBox(height: 16),
-      Text('Jouw collectie.\nPerfect georganiseerd.', style: TextStyle(fontSize: 27, height: 1.12, fontWeight: FontWeight.w800)),
-      SizedBox(height: 12),
-      Text('Verzamel, beheer, ontdek en volg de waarde van jouw kaarten.', style: TextStyle(color: Colors.white70, height: 1.45)),
-    ]),
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(child: IndexedStack(index: index, children: pages)),
+    bottomNavigationBar: NavigationBar(selectedIndex: index, onDestinationSelected: (v) => setState(() => index = v),
+      destinations: const [
+        NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+        NavigationDestination(icon: Icon(Icons.center_focus_weak), selectedIcon: Icon(Icons.center_focus_strong), label: 'Scannen'),
+        NavigationDestination(icon: Icon(Icons.auto_stories_outlined), selectedIcon: Icon(Icons.auto_stories), label: 'Binders'),
+        NavigationDestination(icon: Icon(Icons.query_stats_outlined), selectedIcon: Icon(Icons.query_stats), label: 'Waarde'),
+        NavigationDestination(icon: Icon(Icons.favorite_border), selectedIcon: Icon(Icons.favorite), label: 'Wishlist'),
+      ]),
   );
 }
 
-class _StatTile extends StatelessWidget {
-  const _StatTile({required this.icon, required this.label, required this.value});
-  final IconData icon;
-  final String label;
-  final String value;
+class _CatalogHome extends StatefulWidget {
+  const _CatalogHome();
+  @override
+  State<_CatalogHome> createState() => _CatalogHomeState();
+}
+class _CatalogHomeState extends State<_CatalogHome> {
+  String game = 'Pokémon', language = 'Nederlands', tab = 'Alle';
+  final search = TextEditingController();
+  @override
+  void dispose() { search.dispose(); super.dispose(); }
+
+  void chooseGame() => showModalBottomSheet<void>(context: context, backgroundColor: panel, showDragHandle: true,
+    builder: (context) => SafeArea(child: Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Game', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 18),
+      for (final name in ['Pokémon', 'One Piece', 'Lorcana'])
+        Padding(padding: const EdgeInsets.only(bottom: 10), child: ListTile(
+          tileColor: game == name ? blue : panel2, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+          leading: const Icon(Icons.style_outlined), title: Text(name),
+          trailing: game == name ? const Icon(Icons.check_circle) : null,
+          onTap: () { setState(() => game = name); Navigator.pop(context); },
+        )),
+    ]))));
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-    child: Padding(padding: const EdgeInsets.all(17), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, color: const Color(0xFF55DDF2), size: 21),
-      const SizedBox(height: 15),
-      Text(value, style: Theme.of(context).textTheme.headlineSmall),
-      const SizedBox(height: 3),
-      Text(label, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+  Widget build(BuildContext context) => CustomScrollView(slivers: [SliverPadding(
+    padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+    sliver: SliverList(delegate: SliverChildListDelegate([
+      Row(children: [
+        _Pill(icon: Icons.style, label: game, onTap: chooseGame),
+        const SizedBox(width: 8),
+        _Pill(icon: Icons.language, label: language, onTap: () => setState(() => language = language == 'Nederlands' ? 'Engels' : 'Nederlands')),
+        const Spacer(), IconButton(onPressed: () {}, icon: const Icon(Icons.favorite_border, size: 27)),
+        const CircleAvatar(radius: 21, backgroundColor: blue, child: Text('C')),
+      ]),
+      const SizedBox(height: 28),
+      Row(children: [for (final value in ['Alle', 'Kaarten', 'Sets', 'Sealed'])
+        Expanded(child: InkWell(onTap: () => setState(() => tab = value), child: Column(children: [
+          Text(value, style: TextStyle(color: tab == value ? const Color(0xFFF4EBD5) : muted, fontSize: 16, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 14), Container(height: 4, decoration: BoxDecoration(color: tab == value ? blue : Colors.transparent, borderRadius: BorderRadius.circular(4))),
+        ])))]),
+      TextField(controller: search, decoration: InputDecoration(hintText: 'Zoek kaarten, sets, sealed...', hintStyle: const TextStyle(color: muted),
+        prefixIcon: const Icon(Icons.search, color: muted), filled: true, fillColor: panel,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(17), borderSide: const BorderSide(color: line)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(17), borderSide: const BorderSide(color: line)))),
+      const SizedBox(height: 26),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        const Text('Alle sets', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+        TextButton(onPressed: () => setState(() => tab = 'Sets'), child: const Text('Sets bekijken', style: TextStyle(color: Color(0xFF6D9BFF)))),
+      ]),
+      const SizedBox(height: 10),
+      SizedBox(height: 168, child: ListView(scrollDirection: Axis.horizontal, children: const [
+        _SetTile('Jouw sets', 'Setoverzicht', Color(0xFF9B704E), Icons.collections_bookmark_outlined),
+        SizedBox(width: 12), _SetTile('Promokaarten', 'Speciale uitgaven', Color(0xFF7455A8), Icons.auto_awesome),
+        SizedBox(width: 12), _SetTile('Uitbreidingen', 'Alle series', Color(0xFF286C91), Icons.layers_outlined),
+      ])),
+      const SizedBox(height: 24),
+      Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22), gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF192D50), Color(0xFF111B30)]), border: Border.all(color: line)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('JOUW COLLECTIE', style: TextStyle(color: gold, fontWeight: FontWeight.w800, letterSpacing: 1.4, fontSize: 11)),
+          const SizedBox(height: 10), const Text('Alles op één plek.', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 7), Text('Beheer ${game}-kaarten, sets en speciale uitgaven in jouw eigen collectie.', style: const TextStyle(color: muted, height: 1.45)),
+          const SizedBox(height: 18), const Row(children: [
+            _Stat(label: 'Kaarten'), SizedBox(width: 24), _Stat(label: 'Sets'), SizedBox(width: 24), _Stat(label: 'Waarde'),
+          ]),
+        ])),
+      const SizedBox(height: 24), const Text('Nieuwste sets', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 12),
+      Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: line)),
+        child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Catalogus wordt gekoppeld', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+          SizedBox(height: 6), Text('Setnamen, kaarten en afbeeldingen verschijnen zodra de PokéWallet-catalogusdata is ingeladen. We tonen hier geen verzonnen sets.', style: TextStyle(color: muted, height: 1.45)),
+        ])),
     ])),
-  );
+  )]);
+
 }
 
-class _FeatureRow extends StatelessWidget {
-  const _FeatureRow({required this.icon, required this.title, required this.subtitle});
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
+class _Pill extends StatelessWidget {
+  const _Pill({required this.icon, required this.label, required this.onTap});
+  final IconData icon; final String label; final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: const EdgeInsets.symmetric(vertical: 4),
-    leading: Container(width: 46, height: 46,
-      decoration: BoxDecoration(color: const Color(0xFF9B72FF).withValues(alpha: 0.13), borderRadius: BorderRadius.circular(14)),
-      child: Icon(icon, color: const Color(0xFFB99BFF))),
-    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-    subtitle: Text(subtitle, style: const TextStyle(color: Colors.white60, fontSize: 12)),
-    trailing: const Icon(Icons.chevron_right, color: Colors.white38),
-  );
+  Widget build(BuildContext context) => InkWell(onTap: onTap, borderRadius: BorderRadius.circular(14), child: Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+    decoration: BoxDecoration(color: panel2, border: Border.all(color: line), borderRadius: BorderRadius.circular(14)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 16, color: gold), const SizedBox(width: 7), Text(label, style: const TextStyle(fontWeight: FontWeight.w600)), const Icon(Icons.keyboard_arrow_down, color: muted)])));
+}
+class _SetTile extends StatelessWidget {
+  const _SetTile(this.title, this.subtitle, this.accent, this.icon);
+  final String title, subtitle; final Color accent; final IconData icon;
+  @override
+  Widget build(BuildContext context) => Container(width: 176, padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(borderRadius: BorderRadius.circular(19), border: Border.all(color: line),
+      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [accent.withValues(alpha: .55), panel2, panel])),
+    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Icon(icon, size: 38), const SizedBox(height: 12), Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 5), Text(subtitle, style: const TextStyle(color: muted, fontSize: 12)),
+    ]));
+}
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label}); final String label;
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    const Text('—', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), Text(label, style: const TextStyle(color: muted, fontSize: 12)),
+  ]);
 }
 
 class _ScannerPage extends StatelessWidget {
   const _ScannerPage();
   @override
-  Widget build(BuildContext context) => const _FeaturePage(
-    icon: Icons.center_focus_strong, title: 'AI-kaartscanner',
-    description: 'Herken kaarten met Valo.Vision. Controleer de gevonden kaart en variant voordat je deze aan een binder toevoegt.',
-    footnote: 'Live providerkoppeling volgt na validatie van de API.',
-  );
+  Widget build(BuildContext context) => const _InfoPage(icon: Icons.center_focus_strong, title: 'AI-kaartscanner',
+    description: 'Scan kaarten, controleer de herkende kaart en bevestig de juiste taal, set en uitvoering voordat deze aan jouw collectie wordt toegevoegd.',
+    note: 'Valo.Vision wordt de herkenningsengine. De live API-koppeling en camerasessie zijn nog niet geïmplementeerd.');
 }
-
 class _BindersPage extends StatelessWidget {
   const _BindersPage();
   @override
-  Widget build(BuildContext context) => const _FeaturePage(
-    icon: Icons.auto_stories, title: 'Mijn binders',
-    description: 'Maak meerdere digitale verzamelingen met eigen covers, mappen, filters, aantallen en setvoortgang.',
-    footnote: 'De lokale database en binderfunctionaliteit worden hierna gebouwd.',
-  );
+  Widget build(BuildContext context) => const _InfoPage(icon: Icons.auto_stories, title: 'Mijn binders',
+    description: 'Maak meerdere digitale binders met eigen covers, mappen, filters, aantallen en setvoortgang.', note: 'Binderopslag en bewerken volgen in de volgende bouwfase.');
 }
-
 class _PortfolioPage extends StatelessWidget {
   const _PortfolioPage();
   @override
-  Widget build(BuildContext context) => const _FeaturePage(
-    icon: Icons.query_stats, title: 'Collectiewaarde',
-    description: 'Volg Europese Cardmarket-prijzen in EUR per kaart, set en binder, met bron en datum van de prijsupdate.',
-    footnote: 'Prijsdata komt uitsluitend van PokéWallet; ontbrekende prijzen blijven onbekend.',
-  );
+  Widget build(BuildContext context) => const _InfoPage(icon: Icons.query_stats, title: 'Collectiewaarde',
+    description: 'Bekijk Europese Cardmarket-prijzen in EUR per kaart, set en binder, met prijsbron en update-datum.',
+    note: 'Prijsdata komt uitsluitend van PokéWallet. Ontbrekende prijzen blijven onbekend, nooit € 0,00.');
 }
-
 class _WishlistPage extends StatelessWidget {
   const _WishlistPage();
   @override
-  Widget build(BuildContext context) => const _FeaturePage(
-    icon: Icons.favorite_border, title: 'Wishlist',
-    description: 'Bewaar kaarten die je zoekt, houd ontbrekende setkaarten bij en organiseer jouw ruilverzameling.',
-    footnote: 'Wishlist- en ruilbeheer worden in een volgende bouwfase geïmplementeerd.',
-  );
+  Widget build(BuildContext context) => const _InfoPage(icon: Icons.favorite_border, title: 'Wishlist',
+    description: 'Bewaar kaarten die je zoekt, volg ontbrekende kaarten en organiseer jouw ruilverzameling.', note: 'Wishlist- en ruilbeheer worden nog gebouwd.');
 }
-
-class _FeaturePage extends StatelessWidget {
-  const _FeaturePage({required this.icon, required this.title, required this.description, required this.footnote});
-  final IconData icon;
-  final String title;
-  final String description;
-  final String footnote;
-
+class _InfoPage extends StatelessWidget {
+  const _InfoPage({required this.icon, required this.title, required this.description, required this.note});
+  final IconData icon; final String title, description, note;
   @override
-  Widget build(BuildContext context) => Center(child: SingleChildScrollView(
-    padding: const EdgeInsets.all(28),
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icon, size: 58, color: const Color(0xFF9B72FF)),
-      const SizedBox(height: 20),
-      Text(title, style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
-      const SizedBox(height: 12),
-      Text(description, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, height: 1.5)),
-      const SizedBox(height: 16),
-      Text(footnote, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white38, fontSize: 12)),
-    ]),
-  ));
+  Widget build(BuildContext context) => Center(child: SingleChildScrollView(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
+    Icon(icon, size: 58, color: const Color(0xFF6D9BFF)), const SizedBox(height: 20),
+    Text(title, style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
+    const SizedBox(height: 12), Text(description, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, height: 1.5)),
+    const SizedBox(height: 16), Text(note, textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 12, height: 1.4)),
+  ])));
 }
