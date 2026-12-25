@@ -70,7 +70,9 @@ jobs:
           path = Path("android/app/src/main/AndroidManifest.xml")
           tree = ET.parse(path)
           root = tree.getroot()
-          android = "{http://schemas.android.com/apk/res/android}"
+          android_uri = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", android_uri)
+          android = "{" + android_uri + "}"
           activity = root.find(".//activity")
           if activity is None:
               raise SystemExit("Main Android activity not found")
