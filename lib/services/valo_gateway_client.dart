@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -59,10 +60,26 @@ class ValoGatewayClient {
       if (bytes.isEmpty) {
         throw const ValoGatewayException('De gekozen foto bevat geen afbeeldingsgegevens.');
       }
+      // Explicitly declare the real image MIME type. MultipartFile.fromBytes
+      // otherwise defaults to application/octet-stream, which Valo rejects (415).
+      final mime = _detectImageMime(bytes);
+      if (mime == null) {
+        throw const ValoGatewayException(
+          'Dit fotoformaat wordt niet ondersteund. Kies een JPEG-, PNG- of WebP-afbeelding.',
+          statusCode: 415,
+        );
+      }
+      final extension = switch (mime) {
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+        _ => 'jpg',
+      };
       request.files.add(http.MultipartFile.fromBytes(
         'image',
         bytes,
-        filename: image.name.isEmpty ? 'card-image.jpg' : image.name,
+        filename: 'card-image.$extension',
+        contentType: MediaType.parse(mime),
       ));
       final streamed = await _http.send(request).timeout(const Duration(seconds: 90));
       final response = await http.Response.fromStream(streamed);
@@ -74,6 +91,25 @@ class ValoGatewayClient {
         'Upload naar Valo.Vision is afgebroken. Controleer je internetverbinding en probeer opnieuw. ($error)',
       );
     }
+  }
+
+  String? _detectImageMime(List<int> bytes) {
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+      return 'image/jpeg';
+    }
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E &&
+        bytes[3] == 0x47 && bytes[4] == 0x0D && bytes[5] == 0x0A &&
+        bytes[6] == 0x1A && bytes[7] == 0x0A) {
+      return 'image/png';
+    }
+    if (bytes.length >= 12 &&
+        String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
+        String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP') {
+      return 'image/webp';
+    }
+    return null;
   }
 
   Future<Map<String, dynamic>> prices(int cardId) async {
