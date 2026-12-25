@@ -11,7 +11,7 @@ CardArena is exclusively a professional trading-card collection manager. Never a
 ## Providers
 - Valo.Vision is the AI recognition engine. Single-card recognition uses POST /vision/v1/scans; binder-page recognition uses POST /vision/v1/scans/multi (up to 12 readable cards per photo). Both use multipart image + game and optional language, Bearer authentication, JPEG/PNG/WebP, max 8 MB and 40 MP, shortest side at least 480 px. Parse matched/ambiguous/no_match/rejected, candidate ids, finish_confidence and latency. Treat score as visual similarity, never a probability. Ambiguous results require human selection. Valo.Vision identifies only; do not use Valo.Data as a catalog or price provider without explicit approval. Reconcile confirmed cards against PokéWallet.
 - PokéWallet is the sole external catalog and market-data provider. Do not add Valo.Data, TCGdex, TCGPlayer direct, Cardmarket direct or another catalog/price provider without explicit approval.
-- Provider secrets must stay on a secure backend and never ship in the app. Valo.Vision photos are processed in memory according to its API docs; do not persist scan photos unless the user explicitly chooses to save them.
+- Provider secrets must stay on a secure backend and never ship in the app. Valo.Vision photos are processed in memory according to its API docs; do not persist scan photos unless the user explicitly chooses to save them. Valo.Vision photos are processed in memory according to its API docs; do not persist scan photos unless the user explicitly chooses to save them.
 - Scanner outcomes: matched, ambiguous, no_match, unavailable, invalid_image, rate_limited, error. User confirms every match; ambiguous results require selection. Manual search remains available.
 
 ## App requirements
