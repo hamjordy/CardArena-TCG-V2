@@ -21,8 +21,8 @@ void main() {
   });
 
   testWidgets('opens scanner, binders and portfolio sections', (tester) async {
-    await tester.view.physicalSize = const Size(864, 1920);
-    await tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(864, 1920);
+    tester.view.devicePixelRatio = 1;
     await tester.pumpWidget(const CardArenaApp());
     await tester.tap(find.text('Scannen'));
     await tester.pumpAndSettle();
