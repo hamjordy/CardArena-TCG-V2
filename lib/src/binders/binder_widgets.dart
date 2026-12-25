@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/collection_repository.dart';
 
 const _binderPanel = Color(0xFF111C30);
