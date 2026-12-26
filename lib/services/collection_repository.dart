@@ -105,6 +105,21 @@ class CollectionRepository {
     }
   }
 
+  Future<void> removeCardFromBinder(String binderCardId) async {
+    await _client.from('binder_cards').delete().eq('id', binderCardId);
+  }
+
+  Future<void> moveCardInBinder({
+    required String binderCardId,
+    required int pageNumber,
+    required int slotNumber,
+  }) async {
+    await _client.from('binder_cards').update({
+      'page_number': pageNumber,
+      'slot_number': slotNumber,
+    }).eq('id', binderCardId);
+  }
+
   Future<List<Map<String, dynamic>>> getWishlist() async {
     final rows = await _client.from('wishlist_cards').select()
         .eq('user_id', _userId).order('created_at', ascending: false);
