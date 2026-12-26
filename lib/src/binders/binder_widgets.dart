@@ -201,6 +201,8 @@ List<Widget> _buildBinderPages(
     final slot = int.tryParse(row['slot_number']?.toString() ?? '') ?? 1;
     byPage.putIfAbsent(page, () => <int, Map<String, dynamic>>{})[slot] = row;
   }
+  // Een nieuwe binder toont altijd direct de eerste lege 9-pocketpagina.
+  byPage.putIfAbsent(1, () => <int, Map<String, dynamic>>{});
   final pages = byPage.keys.toList()..sort();
   return pages.map((page) {
     final slots = byPage[page]!;
@@ -324,12 +326,30 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
 
     // Keep the database mutation separate from the subsequent screen refresh.
     try {
-      await _repo.addCardToBinder(
+      final inserted = await _repo.addCardToBinder(
         binderId: widget.binder['id'].toString(),
         collectionCardId: selected['id'].toString(),
         pageNumber: pageNumber,
         slotNumber: slotNumber,
       );
+      // Bewaar de echte database-ID en de gekozen kaart direct in de lokale UI-state.
+      final newRow = <String, dynamic>{
+        ...inserted,
+        'collection_card_id': selected['id'],
+        'page_number': pageNumber,
+        'slot_number': slotNumber,
+        'collection_cards': selected,
+      };
+      setState(() {
+        _cards = Future.value([...existing, newRow]
+          ..sort((a, b) {
+            final pageCompare = (int.tryParse(a['page_number'].toString()) ?? 1)
+                .compareTo(int.tryParse(b['page_number'].toString()) ?? 1);
+            if (pageCompare != 0) return pageCompare;
+            return (int.tryParse(a['slot_number'].toString()) ?? 1)
+                .compareTo(int.tryParse(b['slot_number'].toString()) ?? 1);
+          }));
+      });
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -339,18 +359,9 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
       return;
     }
 
-    try {
-      final freshRows = await _repo.getBinderCards(widget.binder['id'].toString());
-      if (!mounted) return;
-      setState(() => _cards = Future.value(freshRows));
+    if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Kaart toegevoegd aan je binder.')),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _cards = _repo.getBinderCards(widget.binder['id'].toString()));
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Kaart is opgeslagen, maar het vernieuwen van de binderweergave mislukte: $e')),
+        const SnackBar(content: Text('Kaart direct aan je binder toegevoegd.')),
       );
     }
   }
@@ -383,20 +394,18 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
       return;
     }
 
-    try {
-      final freshRows = await _repo.getBinderCards(widget.binder['id'].toString());
-      if (!mounted) return;
-      setState(() => _cards = Future.value(freshRows));
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Kaart uit binder verwijderd; je collectie is behouden.')),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _cards = _repo.getBinderCards(widget.binder['id'].toString()));
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Kaart is verwijderd, maar het vernieuwen van de binderweergave mislukte: $e')),
-      );
-    }
+    if (!mounted) return;
+    // Verwijder de binderregel meteen uit de zichtbare lijst; collectiekaart blijft bestaan.
+    final currentRows = await _cards;
+    if (!mounted) return;
+    setState(() {
+      _cards = Future.value(currentRows
+          .where((item) => item['id']?.toString() != row['id']?.toString())
+          .toList());
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Kaart direct uit binder verwijderd; je collectie is behouden.')),
+    );
   }
 
   Future<void> _moveCard(Map<String, dynamic> row) async {
