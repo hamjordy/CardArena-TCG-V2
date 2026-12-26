@@ -190,7 +190,11 @@ class _BindersPageState extends State<BindersPage> {
 }
 
 
-List<Widget> _buildBinderPages(List<Map<String, dynamic>> rows) {
+List<Widget> _buildBinderPages(
+  List<Map<String, dynamic>> rows, {
+  required Future<void> Function(Map<String, dynamic>) onRemove,
+  required Future<void> Function(Map<String, dynamic>) onMove,
+}) {
   final byPage = <int, Map<int, Map<String, dynamic>>>{};
   for (final row in rows) {
     final page = int.tryParse(row['page_number']?.toString() ?? '') ?? 1;
@@ -217,7 +221,7 @@ List<Widget> _buildBinderPages(List<Map<String, dynamic>> rows) {
             final rawCard = row?['collection_cards'];
             final card = rawCard is Map ? Map<String, dynamic>.from(rawCard) : <String, dynamic>{};
             final image = card['image_url']?.toString();
-            return Container(
+            final tile = Container(
               padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(color: _binderPanel, borderRadius: BorderRadius.circular(10), border: Border.all(color: _binderLine)),
               child: row == null
@@ -228,6 +232,19 @@ List<Widget> _buildBinderPages(List<Map<String, dynamic>> rows) {
                       : const Icon(Icons.style, color: _binderMuted)),
                     Text(card['name']?.toString() ?? 'Kaart', maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
                   ]),
+            );
+            if (row == null) return tile;
+            return PopupMenuButton<String>(
+              tooltip: 'Beheer kaart',
+              onSelected: (action) {
+                if (action == 'move') onMove(row);
+                if (action == 'remove') onRemove(row);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'move', child: Text('Verplaats naar eerste vrije plek')),
+                PopupMenuItem(value: 'remove', child: Text('Verwijder uit binder')),
+              ],
+              child: tile,
             );
           },
         ),
@@ -315,6 +332,74 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
     }
   }
 
+  Future<void> _removeCard(Map<String, dynamic> row) async {
+    final card = row['collection_cards'];
+    final name = card is Map ? (card['name']?.toString() ?? 'deze kaart') : 'deze kaart';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: _binderPanel,
+        title: const Text('Kaart uit binder verwijderen?'),
+        content: Text('$name wordt alleen uit deze binder verwijderd. Je collectie blijft intact.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuleren')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Verwijderen')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await _repo.removeCardFromBinder(row['id'].toString());
+      if (!mounted) return;
+      setState(_reload);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kaart uit binder verwijderd; je collectie is behouden.')),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Verwijderen mislukt: $e')),
+      );
+    }
+  }
+
+  Future<void> _moveCard(Map<String, dynamic> row) async {
+    try {
+      final rows = await _repo.getBinderCards(widget.binder['id'].toString());
+      final occupied = rows
+          .where((item) => item['id']?.toString() != row['id']?.toString())
+          .map((item) => '${item['page_number'] ?? 1}:${item['slot_number'] ?? 1}')
+          .toSet();
+      var page = 1;
+      var slot = 1;
+      while (occupied.contains('$page:$slot')) {
+        slot++;
+        if (slot > 9) { page++; slot = 1; }
+      }
+      final currentPage = int.tryParse(row['page_number']?.toString() ?? '') ?? 1;
+      final currentSlot = int.tryParse(row['slot_number']?.toString() ?? '') ?? 1;
+      if (page == currentPage && slot == currentSlot) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Deze kaart staat al op de eerste vrije plek.')),
+        );
+        return;
+      }
+      await _repo.moveCardInBinder(
+        binderCardId: row['id'].toString(),
+        pageNumber: page,
+        slotNumber: slot,
+      );
+      if (!mounted) return;
+      setState(_reload);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Kaart verplaatst naar pagina $page, vakje $slot.')),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Verplaatsen mislukt: $e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFF080D17),
@@ -331,11 +416,25 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
           const SizedBox(height: 16),
           Text(_gameLabel(widget.binder['game']?.toString() ?? ''), style: const TextStyle(color: _binderGold, fontWeight: FontWeight.w700)),
           Text('${rows.length} kaarten', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: (rows.length / 9).clamp(0.0, 1.0),
+              minHeight: 7,
+              backgroundColor: _binderLine,
+              valueColor: const AlwaysStoppedAnimation<Color>(_binderGold),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text('${rows.length % 9} van 9 vakjes gevuld op de huidige pagina • ${((rows.length + 8) ~/ 9)} pagina('
+              '${((rows.length + 8) ~/ 9) == 1 ? 's' : '\u0060s\u0060'}) in gebruik',
+              style: const TextStyle(color: _binderMuted, fontSize: 11)),
           const SizedBox(height: 14),
           FilledButton.icon(onPressed: _addCard, icon: const Icon(Icons.add_card), label: const Text('Kaart uit collectie toevoegen')),
           const SizedBox(height: 18),
           if (rows.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Deze binder is nog leeg. Voeg kaarten toe vanuit je collectie.', textAlign: TextAlign.center, style: TextStyle(color: _binderMuted)))
-          else ..._buildBinderPages(rows),
+          else ..._buildBinderPages(rows, onRemove: _removeCard, onMove: _moveCard),
         ]);
       },
     ),
