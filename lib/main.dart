@@ -780,7 +780,14 @@ class _PortfolioPageState extends State<_PortfolioPage> {
     future: _cardsFuture,
     builder: (context, snapshot) {
       final allCards = snapshot.data ?? const <Map<String, dynamic>>[];
-      final games = allCards.map((c) => (c['game'] ?? '').toString()).where((g) => g.isNotEmpty).toSet().toList()..sort();
+      final games = <String>{
+        'pokemon',
+        'onepiece',
+        'lorcana',
+        'yugioh',
+        'magic',
+        ...allCards.map((c) => (c['game'] ?? '').toString().trim().toLowerCase()).where((g) => g.isNotEmpty),
+      }.toList()..sort();
       final query = _searchQuery.trim().toLowerCase();
       final filtered = allCards.where((card) {
         final gameMatches = _gameFilter == 'Alle' || (card['game'] ?? '').toString() == _gameFilter;
