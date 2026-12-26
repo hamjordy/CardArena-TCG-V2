@@ -433,7 +433,7 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
             ),
           ),
           const SizedBox(height: 5),
-          Text('$cardsOnLastPage van 9 vakjes gevuld op pagina $pagesInUse • $pagesInUse pagina's in gebruik',
+          Text("$cardsOnLastPage van 9 vakjes gevuld op pagina $pagesInUse • $pagesInUse pagina's in gebruik",
               style: const TextStyle(color: _binderMuted, fontSize: 11)),
           const SizedBox(height: 14),
           FilledButton.icon(onPressed: _addCard, icon: const Icon(Icons.add_card), label: const Text('Kaart uit collectie toevoegen')),
