@@ -656,72 +656,156 @@ class _SessionChip extends StatelessWidget {
     decoration: BoxDecoration(color: selected ? blue : panel2, borderRadius: BorderRadius.circular(13), border: Border.all(color: line)),
     child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)));
 }
-class _PortfolioPage extends StatelessWidget {
+class _PortfolioPage extends StatefulWidget {
   const _PortfolioPage();
   @override
+  State<_PortfolioPage> createState() => _PortfolioPageState();
+}
+
+class _PortfolioPageState extends State<_PortfolioPage> {
+  late Future<List<Map<String, dynamic>>> _cardsFuture;
+  String _gameFilter = 'Alle';
+
+  @override
+  void initState() {
+    super.initState();
+    _cardsFuture = CollectionRepository().getCards();
+  }
+
+  Future<void> _refresh() async {
+    final future = CollectionRepository().getCards();
+    setState(() => _cardsFuture = future);
+    await future;
+  }
+
+  String _gameLabel(String slug) {
+    switch (slug.toLowerCase()) {
+      case 'pokemon': return 'Pokémon';
+      case 'onepiece': case 'one_piece': return 'One Piece';
+      case 'yugioh': case 'yu-gi-oh': return 'Yu-Gi-Oh!';
+      case 'magic': case 'mtg': return 'Magic: The Gathering';
+      case 'lorcana': return 'Disney Lorcana';
+      case 'dragonball': case 'dragon_ball': return 'Dragon Ball';
+      default: return slug.isEmpty ? 'Onbekend' : slug;
+    }
+  }
+
+  String _euro(double value) => NumberFormat.currency(locale: 'nl_NL', symbol: '€').format(value);
+
+  @override
   Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
-    future: CollectionRepository().getCards(),
+    future: _cardsFuture,
     builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return ListView(padding: const EdgeInsets.all(20), children: const [
-          Text('JOUW COLLECTIE', style: TextStyle(color: gold, fontWeight: FontWeight.w800, letterSpacing: 1.4, fontSize: 11)),
-          SizedBox(height: 6),
-          Text('Collectiewaarde', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
-          SizedBox(height: 24),
-          Center(child: CircularProgressIndicator()),
-          SizedBox(height: 12),
-          Center(child: Text('Collectie en marktwaarde laden…', style: TextStyle(color: muted))),
-        ]);
-      }
+      final allCards = snapshot.data ?? const <Map<String, dynamic>>[];
+      final games = allCards.map((c) => (c['game'] ?? '').toString()).where((g) => g.isNotEmpty).toSet().toList()..sort();
+      final filtered = _gameFilter == 'Alle' ? allCards : allCards.where((c) => (c['game'] ?? '').toString() == _gameFilter).toList();
+      final knownValue = filtered.fold<double>(0, (sum, card) {
+        final price = card['price_eur'];
+        final quantity = (card['quantity'] as num?)?.toInt() ?? 1;
+        return sum + (price is num ? price.toDouble() * quantity : 0);
+      });
+      final missingPrices = filtered.where((c) => c['price_eur'] == null).length;
+      final quantityTotal = filtered.fold<int>(0, (sum, c) => sum + ((c['quantity'] as num?)?.toInt() ?? 1));
       if (snapshot.hasError) return ListView(padding: const EdgeInsets.all(20), children: [
         const Text('JOUW COLLECTIE', style: TextStyle(color: gold, fontWeight: FontWeight.w800, letterSpacing: 1.4, fontSize: 11)),
         const SizedBox(height: 6),
         const Text('Collectiewaarde', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
         const SizedBox(height: 18),
         Text('Collectie laden mislukt: ${snapshot.error}', style: const TextStyle(color: muted)),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(onPressed: _refresh, icon: const Icon(Icons.refresh), label: const Text('Opnieuw proberen')),
       ]);
-      final cards = snapshot.data ?? const <Map<String, dynamic>>[];
-      final total = cards.fold<double>(0, (sum, card) => sum + ((card['price_eur'] as num?)?.toDouble() ?? 0) * ((card['quantity'] as num?)?.toInt() ?? 1));
-      return ListView(padding: const EdgeInsets.all(20), children: [
-        const Text('JOUW COLLECTIE', style: TextStyle(color: gold, fontWeight: FontWeight.w800, letterSpacing: 1.4, fontSize: 11)),
-        const SizedBox(height: 6),
-        const Text('Collectiewaarde', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 14),
-        Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: line)),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      return RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(padding: const EdgeInsets.all(20), children: [
+          const Text('JOUW COLLECTIE', style: TextStyle(color: gold, fontWeight: FontWeight.w800, letterSpacing: 1.4, fontSize: 11)),
+          const SizedBox(height: 6),
+          const Text('Collectiewaarde', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 14),
+          if (snapshot.connectionState == ConnectionState.waiting)
+            const LinearProgressIndicator(),
+          DropdownButtonFormField<String>(
+            value: _gameFilter,
+            decoration: const InputDecoration(labelText: 'Filter op TCG', filled: true),
+            items: [
+              const DropdownMenuItem(value: 'Alle', child: Text('Alle TCG’s')),
+              ...games.map((game) => DropdownMenuItem(value: game, child: Text(_gameLabel(game)))),
+            ],
+            onChanged: (value) => setState(() => _gameFilter = value ?? 'Alle'),
+          ),
+          const SizedBox(height: 12),
+          Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: line)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Bekende marktwaarde', style: TextStyle(color: muted)),
               const SizedBox(height: 5),
-              Text(NumberFormat.currency(locale: 'nl_NL', symbol: '€').format(total), style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900, color: gold)),
-            ]),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('${cards.length}', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-              const Text('unieke kaarten', style: TextStyle(color: muted, fontSize: 11)),
-            ]),
-          ])),
-        const SizedBox(height: 18),
-        if (cards.isEmpty) const Text('Je collectie is nog leeg. Scan een kaart, bevestig de match en voeg hem toe aan je collectie.', style: TextStyle(color: muted, height: 1.5))
-        else ...cards.map((card) => Container(
-          margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: line)),
-          child: Row(children: [
-            if ((card['image_url'] ?? '').toString().startsWith('https://'))
-              ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(card['image_url'], width: 54, height: 74, fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const SizedBox(width: 54, height: 74, child: Icon(Icons.style))))
-            else const SizedBox(width: 54, height: 74, child: Icon(Icons.style, color: muted)),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(card['name']?.toString() ?? 'Onbekende kaart', style: const TextStyle(fontWeight: FontWeight.w800)),
-              Text('${card['game']} · ${card['set_name'] ?? 'Set onbekend'} · ${card['card_number'] ?? '—'}', style: const TextStyle(color: muted, fontSize: 11)),
-              Text('Taal: ${card['language'] ?? '—'} · Conditie: ${card['condition']}', style: const TextStyle(color: muted, fontSize: 11)),
+              Text(_euro(knownValue), style: const TextStyle(fontSize: 29, fontWeight: FontWeight.w900, color: gold)),
+              const SizedBox(height: 14),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('$quantityTotal'.replaceFirst('$', ''), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                  const Text('kaarten incl. aantallen', style: TextStyle(color: muted, fontSize: 11)),
+                ]),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text('${filtered.length}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                  const Text('unieke registraties', style: TextStyle(color: muted, fontSize: 11)),
+                ]),
+              ]),
             ])),
-            Text(card['price_eur'] == null ? '—' : NumberFormat.currency(locale: 'nl_NL', symbol: '€').format((card['price_eur'] as num).toDouble()),
-              style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
-          ]),
-        )),
-        const SizedBox(height: 8),
-        const Text('Prijsbron: Valo.Data. Alleen bekende EUR-noteringen tellen mee; ontbrekende prijzen blijven onbekend.', style: TextStyle(color: muted, fontSize: 11)),
-      ]);
+          const SizedBox(height: 12),
+          Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(15), border: Border.all(color: line)),
+            child: Row(children: [
+              const Icon(Icons.info_outline, color: gold),
+              const SizedBox(width: 10),
+              Expanded(child: Text(missingPrices == 0
+                ? 'Voor alle getoonde registraties is een EUR-prijs opgeslagen.'
+                : '$missingPrices'.replaceFirst('$', '') + ' registraties hebben geen bekende EUR-prijs. Deze tellen niet mee als €0.', style: const TextStyle(color: muted, height: 1.4))),
+            ])),
+          const SizedBox(height: 18),
+          const Text('Collectie per TCG', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          if (games.isEmpty)
+            const Text('Je collectie is nog leeg. Scan een kaart en voeg hem toe om je waardeoverzicht op te bouwen.', style: TextStyle(color: muted, height: 1.5))
+          else ...games.where((g) => _gameFilter == 'Alle' || g == _gameFilter).map((game) {
+            final rows = allCards.where((c) => (c['game'] ?? '').toString() == game).toList();
+            final value = rows.fold<double>(0, (sum, c) => sum + ((c['price_eur'] as num?)?.toDouble() ?? 0) * ((c['quantity'] as num?)?.toInt() ?? 1));
+            final count = rows.fold<int>(0, (sum, c) => sum + ((c['quantity'] as num?)?.toInt() ?? 1));
+            final unknown = rows.where((c) => c['price_eur'] == null).length;
+            return Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: line)),
+              child: Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_gameLabel(game), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text('$count'.replaceFirst('$', '') + ' kaarten · $unknown'.replaceFirst('$', '') + ' zonder prijs', style: const TextStyle(color: muted, fontSize: 11)),
+                ])),
+                Text(_euro(value), style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
+              ]));
+          }),
+          const SizedBox(height: 12),
+          if (filtered.isNotEmpty) ...[
+            const Text('Kaarten in je collectie', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            ...filtered.map((card) => Container(
+              margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: line)),
+              child: Row(children: [
+                if ((card['image_url'] ?? '').toString().startsWith('https://'))
+                  ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(card['image_url'], width: 54, height: 74, fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const SizedBox(width: 54, height: 74, child: Icon(Icons.style))))
+                else const SizedBox(width: 54, height: 74, child: Icon(Icons.style, color: muted)),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(card['name']?.toString() ?? 'Onbekende kaart', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text('${_gameLabel((card['game'] ?? '').toString())} · ${card['set_name'] ?? 'Set onbekend'} · ${card['card_number'] ?? '—'}', style: const TextStyle(color: muted, fontSize: 11)),
+                  Text('Taal: ${card['language'] ?? '—'} · Conditie: ${card['condition'] ?? '—'} · Aantal: ${card['quantity'] ?? 1}', style: const TextStyle(color: muted, fontSize: 11)),
+                  Text(card['price_observed_at'] == null ? 'Prijsdatum onbekend' : 'Prijs bijgewerkt: ${card['price_observed_at']}', style: const TextStyle(color: muted, fontSize: 10)),
+                ])),
+                Text(card['price_eur'] == null ? '—' : _euro((card['price_eur'] as num).toDouble()), style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
+              ]),
+            )),
+          ],
+          const SizedBox(height: 8),
+          const Text('Prijsbron: Valo.Data. Alleen bekende EUR-noteringen tellen mee; ontbrekende prijzen blijven onbekend.', style: TextStyle(color: muted, fontSize: 11)),
+        ]),
+      );
     },
   );
 }
