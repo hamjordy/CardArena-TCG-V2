@@ -665,6 +665,8 @@ class _PortfolioPage extends StatefulWidget {
 class _PortfolioPageState extends State<_PortfolioPage> {
   late Future<List<Map<String, dynamic>>> _cardsFuture;
   String _gameFilter = 'Alle';
+  String _searchQuery = '';
+  String _sortOrder = 'recent';
 
   @override
   void initState() {
@@ -698,7 +700,27 @@ class _PortfolioPageState extends State<_PortfolioPage> {
     builder: (context, snapshot) {
       final allCards = snapshot.data ?? const <Map<String, dynamic>>[];
       final games = allCards.map((c) => (c['game'] ?? '').toString()).where((g) => g.isNotEmpty).toSet().toList()..sort();
-      final filtered = _gameFilter == 'Alle' ? allCards : allCards.where((c) => (c['game'] ?? '').toString() == _gameFilter).toList();
+      final query = _searchQuery.trim().toLowerCase();
+      final filtered = allCards.where((card) {
+        final gameMatches = _gameFilter == 'Alle' || (card['game'] ?? '').toString() == _gameFilter;
+        final searchable = [card['name'], card['set_name'], card['card_number'], card['language'], card['variant'], card['game']]
+            .where((value) => value != null).join(' ').toLowerCase();
+        return gameMatches && (query.isEmpty || searchable.contains(query));
+      }).toList();
+      filtered.sort((a, b) {
+        switch (_sortOrder) {
+          case 'name':
+            return (a['name'] ?? '').toString().toLowerCase().compareTo((b['name'] ?? '').toString().toLowerCase());
+          case 'value_high':
+            return ((b['price_eur'] as num?)?.toDouble() ?? -1).compareTo((a['price_eur'] as num?)?.toDouble() ?? -1);
+          case 'value_low':
+            return ((a['price_eur'] as num?)?.toDouble() ?? double.infinity).compareTo((b['price_eur'] as num?)?.toDouble() ?? double.infinity);
+          case 'quantity':
+            return ((b['quantity'] as num?)?.toInt() ?? 1).compareTo((a['quantity'] as num?)?.toInt() ?? 1);
+          default:
+            return (b['created_at'] ?? '').toString().compareTo((a['created_at'] ?? '').toString());
+        }
+      });
       final knownValue = filtered.fold<double>(0, (sum, card) {
         final price = card['price_eur'];
         final quantity = (card['quantity'] as num?)?.toInt() ?? 1;
@@ -732,6 +754,24 @@ class _PortfolioPageState extends State<_PortfolioPage> {
               ...games.map((game) => DropdownMenuItem(value: game, child: Text(_gameLabel(game)))),
             ],
             onChanged: (value) => setState(() => _gameFilter = value ?? 'Alle'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            onChanged: (value) => setState(() => _searchQuery = value),
+            decoration: const InputDecoration(labelText: 'Zoek in je collectie', hintText: 'Kaartnaam, set, kaartnummer, taal…', prefixIcon: Icon(Icons.search), filled: true),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            value: _sortOrder,
+            decoration: const InputDecoration(labelText: 'Sorteren op', filled: true),
+            items: const [
+              DropdownMenuItem(value: 'recent', child: Text('Nieuwste eerst')),
+              DropdownMenuItem(value: 'name', child: Text('Kaartnaam A–Z')),
+              DropdownMenuItem(value: 'value_high', child: Text('Waarde: hoog naar laag')),
+              DropdownMenuItem(value: 'value_low', child: Text('Waarde: laag naar hoog')),
+              DropdownMenuItem(value: 'quantity', child: Text('Aantal: hoog naar laag')),
+            ],
+            onChanged: (value) => setState(() => _sortOrder = value ?? 'recent'),
           ),
           const SizedBox(height: 12),
           Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: line)),
@@ -781,7 +821,7 @@ class _PortfolioPageState extends State<_PortfolioPage> {
           }),
           const SizedBox(height: 12),
           if (filtered.isNotEmpty) ...[
-            const Text('Kaarten in je collectie', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            Text('Kaarten in je collectie (${filtered.length})', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             ...filtered.map((card) => Container(
               margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(12),
@@ -802,6 +842,8 @@ class _PortfolioPageState extends State<_PortfolioPage> {
               ]),
             )),
           ],
+          if (filtered.isEmpty && allCards.isNotEmpty)
+            const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Text('Geen kaarten gevonden. Pas je zoekterm of filters aan.', style: TextStyle(color: muted))),
           const SizedBox(height: 8),
           const Text('Prijsbron: Valo.Data. Alleen bekende EUR-noteringen tellen mee; ontbrekende prijzen blijven onbekend.', style: TextStyle(color: muted, fontSize: 11)),
         ]),
