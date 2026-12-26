@@ -51,6 +51,23 @@ class CollectionRepository {
     });
   }
 
+  Future<void> updateCollectionCard(String cardId, {required int quantity, required String condition}) async {
+    if (quantity < 1) throw ArgumentError('Aantal moet minimaal 1 zijn.');
+    await _client.from('collection_cards').update({
+      'quantity': quantity,
+      'condition': condition,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', cardId).eq('user_id', _userId).select('id').single();
+  }
+
+  Future<void> removeCollectionCard(String cardId) async {
+    final deleted = await _client.from('collection_cards').delete()
+        .eq('id', cardId).eq('user_id', _userId).select('id').maybeSingle();
+    if (deleted == null) {
+      throw StateError('Deze kaart bestaat niet meer in je collectie. Vernieuw het overzicht.');
+    }
+  }
+
   Future<List<Map<String, dynamic>>> getBinders() async {
     final rows = await _client.from('binders').select()
         .eq('user_id', _userId).order('created_at', ascending: false);
