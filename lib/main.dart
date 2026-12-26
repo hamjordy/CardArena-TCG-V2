@@ -774,7 +774,7 @@ class _PortfolioPageState extends State<_PortfolioPage> {
               child: Row(children: [
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(_gameLabel(game), style: const TextStyle(fontWeight: FontWeight.w800)),
-                  Text('$count' + ' kaarten · $unknown'.replaceFirst('$', '') + ' zonder prijs', style: const TextStyle(color: muted, fontSize: 11)),
+                  Text('$count kaarten · $unknown zonder prijs', style: const TextStyle(color: muted, fontSize: 11)),
                 ])),
                 Text(_euro(value), style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
               ]));
