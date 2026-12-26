@@ -90,7 +90,7 @@ class CollectionRepository {
         'collection_card_id': collectionCardId,
         'page_number': pageNumber,
         'slot_number': slotNumber,
-      });
+      }).select('id').single();
     } on PostgrestException catch (error) {
       if (error.code == '23505') {
         final details = '${error.message} ${error.details ?? ''}';
@@ -106,7 +106,14 @@ class CollectionRepository {
   }
 
   Future<void> removeCardFromBinder(String binderCardId) async {
-    await _client.from('binder_cards').delete().eq('id', binderCardId);
+    final deleted = await _client.from('binder_cards')
+        .delete()
+        .eq('id', binderCardId)
+        .select('id')
+        .maybeSingle();
+    if (deleted == null) {
+      throw StateError('De kaart stond niet meer in deze binder. Vernieuw de binder en probeer opnieuw.');
+    }
   }
 
   Future<void> moveCardInBinder({
@@ -117,7 +124,7 @@ class CollectionRepository {
     await _client.from('binder_cards').update({
       'page_number': pageNumber,
       'slot_number': slotNumber,
-    }).eq('id', binderCardId);
+    }).eq('id', binderCardId).select('id').single();
   }
 
   Future<List<Map<String, dynamic>>> getWishlist() async {
