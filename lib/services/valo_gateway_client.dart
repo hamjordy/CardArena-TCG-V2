@@ -112,6 +112,39 @@ class ValoGatewayClient {
     return null;
   }
 
+  static final Map<String, Future<Map<String, dynamic>?>> _editionCache = {};
+
+  Future<Map<String, dynamic>?> editionInfo({
+    required String game,
+    required String name,
+    String? language,
+  }) {
+    final query = name.trim();
+    if (query.length < 2 || query.length > 80) return Future.value(null);
+    final cacheKey = '$game|${language ?? ''}|${query.toLowerCase()}';
+    return _editionCache.putIfAbsent(cacheKey, () async {
+      final params = <String, String>{'game': game, 'q': query, 'page_size': '100'};
+      if (language != null && language.isNotEmpty) params['language'] = language;
+      final response = await _http.get(
+        Uri.parse('$_baseUrl/editions').replace(queryParameters: params),
+        headers: _headers,
+      ).timeout(const Duration(seconds: 35));
+      final decoded = _decode(response);
+      final rawItems = decoded['items'];
+      if (rawItems is! List) return null;
+      final matches = rawItems.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).where((item) {
+        final exactName = (item['name'] ?? '').toString().trim().toLowerCase() == query.toLowerCase();
+        final exactLanguage = language == null || language.isEmpty ||
+            (item['language'] ?? '').toString().toLowerCase() == language.toLowerCase();
+        return exactName && exactLanguage;
+      }).toList();
+      if (matches.isEmpty) return null;
+      matches.sort((a, b) => ((b['card_count'] as num?)?.toInt() ?? 0)
+          .compareTo((a['card_count'] as num?)?.toInt() ?? 0));
+      return matches.first;
+    });
+  }
+
   Future<Map<String, dynamic>> prices(int cardId) async {
     if (cardId <= 0) throw const ValoGatewayException('Ongeldig kaartnummer.');
     final response = await _http.get(
