@@ -316,7 +316,7 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
         }
       }
       final savedRows = await _cards;
-      await _repo.addCardToBinder(
+      final inserted = await _repo.addCardToBinder(
         binderId: widget.binder['id'].toString(),
         collectionCardId: selected['id'].toString(),
         pageNumber: pageNumber,
@@ -326,7 +326,7 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
         final updatedRows = [
           ...savedRows,
           <String, dynamic>{
-            'id': 'local-${selected['id']}',
+            'id': inserted['id'],
             'collection_card_id': selected['id'],
             'page_number': pageNumber,
             'slot_number': slotNumber,
