@@ -819,6 +819,12 @@ class _PortfolioPageState extends State<_PortfolioPage> {
       }
       final sortedSetKeys = setGroups.keys.toList()
         ..sort((a, b) => a.split('::').last.toLowerCase().compareTo(b.split('::').last.toLowerCase()));
+      final cardsWithSet = allCards.where((card) => (card['set_name'] ?? '').toString().trim().isNotEmpty).length;
+      final uniqueSetCards = setGroups.values
+          .expand((rows) => rows)
+          .map((card) => '${card['game']}|${card['valo_card_id']}|${card['language']}|${card['variant']}')
+          .toSet().length;
+      final cardsWithoutSet = allCards.length - cardsWithSet;
       if (snapshot.hasError) return ListView(padding: const EdgeInsets.all(20), children: [
         const Text('JOUW COLLECTIE', style: TextStyle(color: gold, fontWeight: FontWeight.w800, letterSpacing: 1.4, fontSize: 11)),
         const SizedBox(height: 6),
@@ -911,7 +917,24 @@ class _PortfolioPageState extends State<_PortfolioPage> {
               ]));
           }),
           const SizedBox(height: 18),
-          const Text('Sets in je collectie', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const Text('Setvoortgang', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(15), border: Border.all(color: line)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                _SetProgressStat(value: '${sortedSetKeys.length}', label: 'sets'),
+                _SetProgressStat(value: '$uniqueSetCards', label: 'unieke kaarten'),
+                _SetProgressStat(value: '$cardsWithSet', label: 'registraties met set'),
+              ]),
+              if (cardsWithoutSet > 0) ...[
+                const SizedBox(height: 10),
+                Text('$cardsWithoutSet registraties hebben nog geen setnaam; die tellen niet mee in het setoverzicht.', style: const TextStyle(color: muted, fontSize: 11, height: 1.4)),
+              ],
+              const SizedBox(height: 8),
+              const Text('Dit overzicht telt alleen kaarten die je zelf hebt toegevoegd. Een setpercentage verschijnt pas zodra Valo.Data de volledige setomvang levert.', style: TextStyle(color: muted, fontSize: 11, height: 1.4)),
+            ])),
+          const SizedBox(height: 12),
+          const Text('Sets in je collectie', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           if (sortedSetKeys.isEmpty)
             const Text('Zodra je kaarten met een bekende setnaam opslaat, verschijnen je sets hier.', style: TextStyle(color: muted, height: 1.45))
@@ -982,6 +1005,17 @@ class _PortfolioPageState extends State<_PortfolioPage> {
       );
     },
   );
+}
+
+class _SetProgressStat extends StatelessWidget {
+  const _SetProgressStat({required this.value, required this.label});
+  final String value;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(value, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: gold)),
+    Text(label, style: const TextStyle(color: muted, fontSize: 10)),
+  ]);
 }
 
 class _WishlistPage extends StatefulWidget {
