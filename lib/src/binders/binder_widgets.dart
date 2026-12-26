@@ -190,69 +190,62 @@ class _BindersPageState extends State<BindersPage> {
 }
 
 
-List<Widget> _buildBinderPages(
+Widget _buildBinderPage(
   List<Map<String, dynamic>> rows, {
+  required int pageNumber,
   required Future<void> Function(Map<String, dynamic>) onRemove,
   required Future<void> Function(Map<String, dynamic>) onMove,
 }) {
-  final byPage = <int, Map<int, Map<String, dynamic>>>{};
+  final slots = <int, Map<String, dynamic>>{};
   for (final row in rows) {
     final page = int.tryParse(row['page_number']?.toString() ?? '') ?? 1;
+    if (page != pageNumber) continue;
     final slot = int.tryParse(row['slot_number']?.toString() ?? '') ?? 1;
-    byPage.putIfAbsent(page, () => <int, Map<String, dynamic>>{})[slot] = row;
+    slots[slot] = row;
   }
-  // Een nieuwe binder toont altijd direct de eerste lege 9-pocketpagina.
-  byPage.putIfAbsent(1, () => <int, Map<String, dynamic>>{});
-  final pages = byPage.keys.toList()..sort();
-  return pages.map((page) {
-    final slots = byPage[page]!;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 22),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('PAGINA $page', style: const TextStyle(color: _binderGold, fontSize: 11, letterSpacing: 1.3, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 10),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3, childAspectRatio: .72, crossAxisSpacing: 9, mainAxisSpacing: 9),
-          itemCount: 9,
-          itemBuilder: (context, index) {
-            final slot = index + 1;
-            final row = slots[slot];
-            final rawCard = row?['collection_cards'];
-            final card = rawCard is Map ? Map<String, dynamic>.from(rawCard) : <String, dynamic>{};
-            final image = card['image_url']?.toString();
-            final tile = Container(
-              padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(color: _binderPanel, borderRadius: BorderRadius.circular(10), border: Border.all(color: _binderLine)),
-              child: row == null
-                ? Center(child: Text('$slot', style: const TextStyle(color: _binderMuted, fontSize: 12)))
-                : Column(children: [
-                    Expanded(child: image != null && image.startsWith('https://')
-                      ? Image.network(image, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.style))
-                      : const Icon(Icons.style, color: _binderMuted)),
-                    Text(card['name']?.toString() ?? 'Kaart', maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
-                  ]),
-            );
-            if (row == null) return tile;
-            return PopupMenuButton<String>(
-              tooltip: 'Beheer kaart',
-              onSelected: (action) {
-                if (action == 'move') onMove(row);
-                if (action == 'remove') onRemove(row);
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'move', child: Text('Verplaats naar eerste vrije plek')),
-                PopupMenuItem(value: 'remove', child: Text('Verwijder uit binder')),
-              ],
-              child: tile,
-            );
+  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text('PAGINA $pageNumber', style: const TextStyle(color: _binderGold, fontSize: 11, letterSpacing: 1.3, fontWeight: FontWeight.w800)),
+    const SizedBox(height: 10),
+    GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3, childAspectRatio: .72, crossAxisSpacing: 9, mainAxisSpacing: 9),
+      itemCount: 9,
+      itemBuilder: (context, index) {
+        final slot = index + 1;
+        final row = slots[slot];
+        final rawCard = row?['collection_cards'];
+        final card = rawCard is Map ? Map<String, dynamic>.from(rawCard) : <String, dynamic>{};
+        final image = card['image_url']?.toString();
+        final tile = Container(
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(color: _binderPanel, borderRadius: BorderRadius.circular(10), border: Border.all(color: _binderLine)),
+          child: row == null
+            ? Center(child: Text('$slot', style: const TextStyle(color: _binderMuted, fontSize: 12)))
+            : Column(children: [
+                Expanded(child: image != null && image.startsWith('https://')
+                  ? Image.network(image, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.style))
+                  : const Icon(Icons.style, color: _binderMuted)),
+                Text(card['name']?.toString() ?? 'Kaart', maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700)),
+              ]),
+        );
+        if (row == null) return tile;
+        return PopupMenuButton<String>(
+          tooltip: 'Beheer kaart',
+          onSelected: (action) {
+            if (action == 'move') onMove(row);
+            if (action == 'remove') onRemove(row);
           },
-        ),
-      ]),
-    );
-  }).toList();
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'move', child: Text('Verplaats naar eerste vrije plek')),
+            PopupMenuItem(value: 'remove', child: Text('Verwijder uit binder')),
+          ],
+          child: tile,
+        );
+      },
+    ),
+  ]);
 }
 
 class _BinderDetailPage extends StatefulWidget {
@@ -265,6 +258,7 @@ class _BinderDetailPage extends StatefulWidget {
 class _BinderDetailPageState extends State<_BinderDetailPage> {
   final _repo = CollectionRepository();
   late Future<List<Map<String, dynamic>>> _cards;
+  int _selectedPage = 1;
 
   @override
   void initState() {
@@ -341,6 +335,7 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
         'collection_cards': selected,
       };
       setState(() {
+        _selectedPage = pageNumber;
         _cards = Future.value([...existing, newRow]
           ..sort((a, b) {
             final pageCompare = (int.tryParse(a['page_number'].toString()) ?? 1)
@@ -444,7 +439,10 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
           'slot_number': slot,
         };
       }).toList();
-      setState(() => _cards = Future.value(updatedRows));
+      setState(() {
+        _selectedPage = page;
+        _cards = Future.value(updatedRows);
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Kaart verplaatst naar pagina $page, vakje $slot.'),
@@ -472,8 +470,9 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
           final page = int.tryParse(row['page_number']?.toString() ?? '') ?? 1;
           return page > maxPage ? page : maxPage;
         });
-        final cardsOnLastPage = rows.where((row) =>
-          (int.tryParse(row['page_number']?.toString() ?? '') ?? 1) == pagesInUse).length;
+        final visiblePage = _selectedPage.clamp(1, pagesInUse);
+        final cardsOnVisiblePage = rows.where((row) =>
+          (int.tryParse(row['page_number']?.toString() ?? '') ?? 1) == visiblePage).length;
         return ListView(padding: const EdgeInsets.all(20), children: [
           Container(height: 140, decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), gradient: const LinearGradient(colors: [Color(0xFF334E7E), _binderPanel])),
             child: const Center(child: Icon(Icons.auto_stories, size: 58, color: Colors.white))),
@@ -484,20 +483,39 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: LinearProgressIndicator(
-              value: (cardsOnLastPage / 9).clamp(0.0, 1.0),
+              value: (cardsOnVisiblePage / 9).clamp(0.0, 1.0),
               minHeight: 7,
               backgroundColor: _binderLine,
               valueColor: const AlwaysStoppedAnimation<Color>(_binderGold),
             ),
           ),
           const SizedBox(height: 5),
-          Text("$cardsOnLastPage van 9 vakjes gevuld op pagina $pagesInUse • $pagesInUse pagina's in gebruik",
+          Text("$cardsOnVisiblePage van 9 vakjes gevuld op pagina $visiblePage • $pagesInUse pagina's in gebruik",
               style: const TextStyle(color: _binderMuted, fontSize: 11)),
           const SizedBox(height: 14),
           FilledButton.icon(onPressed: _addCard, icon: const Icon(Icons.add_card), label: const Text('Kaart uit collectie toevoegen')),
           const SizedBox(height: 18),
-          if (rows.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Deze binder is nog leeg. Voeg kaarten toe vanuit je collectie.', textAlign: TextAlign.center, style: TextStyle(color: _binderMuted)))
-          else ..._buildBinderPages(rows, onRemove: _removeCard, onMove: _moveCard),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(color: _binderPanel, borderRadius: BorderRadius.circular(14), border: Border.all(color: _binderLine)),
+            child: Row(children: [
+              IconButton(
+                tooltip: 'Vorige pagina',
+                onPressed: visiblePage > 1 ? () => setState(() => _selectedPage = visiblePage - 1) : null,
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Expanded(child: Center(child: Text('Pagina $visiblePage van $pagesInUse', style: const TextStyle(fontWeight: FontWeight.w700)))),
+              IconButton(
+                tooltip: 'Volgende pagina',
+                onPressed: visiblePage < pagesInUse ? () => setState(() => _selectedPage = visiblePage + 1) : null,
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          if (rows.isEmpty)
+            const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('Deze binder is nog leeg. Voeg kaarten toe vanuit je collectie.', textAlign: TextAlign.center, style: TextStyle(color: _binderMuted))),
+          _buildBinderPage(rows, pageNumber: visiblePage, onRemove: _removeCard, onMove: _moveCard),
         ]);
       },
     ),
