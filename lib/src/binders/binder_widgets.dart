@@ -315,6 +315,7 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
           slotNumber = 1;
         }
       }
+      final savedRows = await _cards;
       await _repo.addCardToBinder(
         binderId: widget.binder['id'].toString(),
         collectionCardId: selected['id'].toString(),
@@ -322,9 +323,22 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
         slotNumber: slotNumber,
       );
       if (mounted) {
-        setState(_reload);
+        final updatedRows = [
+          ...savedRows,
+          <String, dynamic>{
+            'id': 'local-${selected['id']}',
+            'collection_card_id': selected['id'],
+            'page_number': pageNumber,
+            'slot_number': slotNumber,
+            'collection_cards': selected,
+          },
+        ];
+        setState(() => _cards = Future.value(updatedRows));
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Kaart toegevoegd aan je binder.')),
+          const SnackBar(
+            content: Text('Kaart toegevoegd aan je binder.'),
+            duration: Duration(seconds: 5),
+          ),
         );
       }
     } catch (e) {
@@ -349,11 +363,17 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
     );
     if (confirmed != true) return;
     try {
+      final currentRows = await _cards;
       await _repo.removeCardFromBinder(row['id'].toString());
       if (!mounted) return;
-      setState(_reload);
+      setState(() => _cards = Future.value(
+        currentRows.where((item) => item['id']?.toString() != row['id']?.toString()).toList(),
+      ));
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Kaart uit binder verwijderd; je collectie is behouden.')),
+        const SnackBar(
+          content: Text('Kaart uit binder verwijderd; je collectie is behouden.'),
+          duration: Duration(seconds: 5),
+        ),
       );
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -383,15 +403,27 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
         );
         return;
       }
+      final currentRows = await _cards;
       await _repo.moveCardInBinder(
         binderCardId: row['id'].toString(),
         pageNumber: page,
         slotNumber: slot,
       );
       if (!mounted) return;
-      setState(_reload);
+      final updatedRows = currentRows.map((item) {
+        if (item['id']?.toString() != row['id']?.toString()) return item;
+        return <String, dynamic>{
+          ...item,
+          'page_number': page,
+          'slot_number': slot,
+        };
+      }).toList();
+      setState(() => _cards = Future.value(updatedRows));
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Kaart verplaatst naar pagina $page, vakje $slot.')),
+        SnackBar(
+          content: Text('Kaart verplaatst naar pagina $page, vakje $slot.'),
+          duration: Duration(seconds: 5),
+        ),
       );
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
