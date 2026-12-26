@@ -273,76 +273,85 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
   void _reload() => _cards = _repo.getBinderCards(widget.binder['id'].toString());
 
   Future<void> _addCard() async {
+    // Load the collection and current binder before asking for a card.
+    List<Map<String, dynamic>> collection;
+    List<Map<String, dynamic>> existing;
     try {
-      final collection = await _repo.getCards();
-      if (!mounted) return;
-      final selected = await showModalBottomSheet<Map<String, dynamic>>(
-        context: context, backgroundColor: _binderPanel, showDragHandle: true,
-        builder: (context) => SafeArea(child: SizedBox(height: 420, child: collection.isEmpty
-          ? const Center(child: Text('Je collectie is nog leeg. Scan eerst een kaart.'))
-          : ListView(padding: const EdgeInsets.all(16), children: [
-              const Text('Kies een kaart', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              for (final card in collection.where((c) => _gameSlug(c['game']?.toString() ?? '') == _gameSlug(widget.binder['game']?.toString() ?? '')))
-                ListTile(
-                  leading: const Icon(Icons.style, color: _binderGold),
-                  title: Text(card['name']?.toString() ?? 'Kaart'),
-                  subtitle: Text(card['set_name']?.toString() ?? 'Set onbekend'),
-                  onTap: () => Navigator.pop(context, card),
-                ),
-            ]))),
+      collection = await _repo.getCards();
+      existing = await _repo.getBinderCards(widget.binder['id'].toString());
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Voorbereiden mislukt; er is niets toegevoegd: $e')),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
+    final selected = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context, backgroundColor: _binderPanel, showDragHandle: true,
+      builder: (context) => SafeArea(child: SizedBox(height: 420, child: collection.isEmpty
+        ? const Center(child: Text('Je collectie is nog leeg. Scan eerst een kaart.'))
+        : ListView(padding: const EdgeInsets.all(16), children: [
+            const Text('Kies een kaart', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            for (final card in collection.where((c) => _gameSlug(c['game']?.toString() ?? '') == _gameSlug(widget.binder['game']?.toString() ?? '')))
+              ListTile(
+                leading: const Icon(Icons.style, color: _binderGold),
+                title: Text(card['name']?.toString() ?? 'Kaart'),
+                subtitle: Text(card['set_name']?.toString() ?? 'Set onbekend'),
+                onTap: () => Navigator.pop(context, card),
+              ),
+          ]))),
+    );
+    if (selected == null || !mounted) return;
+    final alreadyAdded = existing.any((row) =>
+        row['collection_card_id']?.toString() == selected['id']?.toString());
+    if (alreadyAdded) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Deze kaart staat al in deze binder.')),
       );
-      if (selected == null) return;
-      final existing = await _repo.getBinderCards(widget.binder['id'].toString());
-      final alreadyAdded = existing.any((row) =>
-          row['collection_card_id']?.toString() == selected['id']?.toString());
-      if (alreadyAdded) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Deze kaart staat al in deze binder.')),
-          );
-        }
-        return;
-      }
-      final occupied = existing.map((row) =>
-        '${row['page_number'] ?? 1}:${row['slot_number'] ?? 1}').toSet();
-      var pageNumber = 1;
-      var slotNumber = 1;
-      while (occupied.contains('$pageNumber:$slotNumber')) {
-        slotNumber++;
-        if (slotNumber > 9) {
-          pageNumber++;
-          slotNumber = 1;
-        }
-      }
-      final savedRows = await _cards;
-      final inserted = await _repo.addCardToBinder(
+      return;
+    }
+    final occupied = existing.map((row) =>
+      '${row['page_number'] ?? 1}:${row['slot_number'] ?? 1}').toSet();
+    var pageNumber = 1;
+    var slotNumber = 1;
+    while (occupied.contains('$pageNumber:$slotNumber')) {
+      slotNumber++;
+      if (slotNumber > 9) { pageNumber++; slotNumber = 1; }
+    }
+
+    // Keep the database mutation separate from the subsequent screen refresh.
+    try {
+      await _repo.addCardToBinder(
         binderId: widget.binder['id'].toString(),
         collectionCardId: selected['id'].toString(),
         pageNumber: pageNumber,
         slotNumber: slotNumber,
       );
+    } catch (e) {
       if (mounted) {
-        final updatedRows = [
-          ...savedRows,
-          <String, dynamic>{
-            'id': inserted['id'],
-            'collection_card_id': selected['id'],
-            'page_number': pageNumber,
-            'slot_number': slotNumber,
-            'collection_cards': selected,
-          },
-        ];
-        setState(() => _cards = Future.value(updatedRows));
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Kaart toegevoegd aan je binder.'),
-            duration: Duration(seconds: 5),
-          ),
+          SnackBar(content: Text('Toevoegen aan database mislukt: $e')),
         );
       }
+      return;
+    }
+
+    try {
+      final freshRows = await _repo.getBinderCards(widget.binder['id'].toString());
+      if (!mounted) return;
+      setState(() => _cards = Future.value(freshRows));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kaart toegevoegd aan je binder.')),
+      );
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Kaart toevoegen mislukt: $e')));
+      if (!mounted) return;
+      setState(() => _cards = _repo.getBinderCards(widget.binder['id'].toString()));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Kaart is opgeslagen, maar het vernieuwen van de binderweergave mislukte: $e')),
+      );
     }
   }
 
@@ -361,23 +370,31 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+
     try {
-      final currentRows = await _cards;
       await _repo.removeCardFromBinder(row['id'].toString());
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Verwijderen uit database mislukt: $e')),
+        );
+      }
+      return;
+    }
+
+    try {
+      final freshRows = await _repo.getBinderCards(widget.binder['id'].toString());
       if (!mounted) return;
-      setState(() => _cards = Future.value(
-        currentRows.where((item) => item['id']?.toString() != row['id']?.toString()).toList(),
-      ));
+      setState(() => _cards = Future.value(freshRows));
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Kaart uit binder verwijderd; je collectie is behouden.'),
-          duration: Duration(seconds: 5),
-        ),
+        const SnackBar(content: Text('Kaart uit binder verwijderd; je collectie is behouden.')),
       );
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Verwijderen mislukt: $e')),
+      if (!mounted) return;
+      setState(() => _cards = _repo.getBinderCards(widget.binder['id'].toString()));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Kaart is verwijderd, maar het vernieuwen van de binderweergave mislukte: $e')),
       );
     }
   }
