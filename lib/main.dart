@@ -818,6 +818,7 @@ class _WishlistPage extends StatefulWidget {
 
 class _WishlistPageState extends State<_WishlistPage> {
   late Future<List<Map<String, dynamic>>> _wishlist;
+  String _euro(double value) => NumberFormat.currency(locale: 'nl_NL', symbol: '€').format(value);
   final _repository = CollectionRepository();
 
   @override
