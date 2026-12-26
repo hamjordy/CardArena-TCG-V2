@@ -71,7 +71,7 @@ class CollectionRepository {
 
   Future<List<Map<String, dynamic>>> getBinderCards(String binderId) async {
     final rows = await _client.from('binder_cards')
-        .select('id, page_number, slot_number, collection_cards(*)')
+        .select('id, collection_card_id, page_number, slot_number, collection_cards(*)')
         .eq('binder_id', binderId)
         .order('page_number')
         .order('slot_number');
@@ -84,12 +84,25 @@ class CollectionRepository {
     int pageNumber = 1,
     int slotNumber = 1,
   }) async {
-    await _client.from('binder_cards').insert({
-      'binder_id': binderId,
-      'collection_card_id': collectionCardId,
-      'page_number': pageNumber,
-      'slot_number': slotNumber,
-    });
+    try {
+      await _client.from('binder_cards').insert({
+        'binder_id': binderId,
+        'collection_card_id': collectionCardId,
+        'page_number': pageNumber,
+        'slot_number': slotNumber,
+      });
+    } on PostgrestException catch (error) {
+      if (error.code == '23505') {
+        final details = '${error.message} ${error.details ?? ''}';
+        if (details.contains('binder_id_collection_card_id')) {
+          throw StateError('Deze kaart staat al in deze binder.');
+        }
+        if (details.contains('binder_id_page_number_slot_number')) {
+          throw StateError('Deze binderplek is inmiddels bezet. Probeer het opnieuw.');
+        }
+      }
+      rethrow;
+    }
   }
 
   Future<List<Map<String, dynamic>>> getWishlist() async {
