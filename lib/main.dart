@@ -790,6 +790,16 @@ class _PortfolioPageState extends State<_PortfolioPage> {
       });
       final missingPrices = filtered.where((c) => c['price_eur'] == null).length;
       final quantityTotal = filtered.fold<int>(0, (sum, c) => sum + ((c['quantity'] as num?)?.toInt() ?? 1));
+      final setGroups = <String, List<Map<String, dynamic>>>{};
+      for (final card in allCards) {
+        final game = (card['game'] ?? '').toString();
+        final setName = (card['set_name'] ?? '').toString().trim();
+        if (game.isEmpty || setName.isEmpty) continue;
+        final key = '$game::$setName';
+        setGroups.putIfAbsent(key, () => <Map<String, dynamic>>[]).add(card);
+      }
+      final sortedSetKeys = setGroups.keys.toList()
+        ..sort((a, b) => a.split('::').last.toLowerCase().compareTo(b.split('::').last.toLowerCase()));
       if (snapshot.hasError) return ListView(padding: const EdgeInsets.all(20), children: [
         const Text('JOUW COLLECTIE', style: TextStyle(color: gold, fontWeight: FontWeight.w800, letterSpacing: 1.4, fontSize: 11)),
         const SizedBox(height: 6),
@@ -880,6 +890,34 @@ class _PortfolioPageState extends State<_PortfolioPage> {
                 ])),
                 Text(_euro(value), style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
               ]));
+          }),
+          const SizedBox(height: 18),
+          const Text('Sets in je collectie', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          if (sortedSetKeys.isEmpty)
+            const Text('Zodra je kaarten met een bekende setnaam opslaat, verschijnen je sets hier.', style: TextStyle(color: muted, height: 1.45))
+          else ...sortedSetKeys.map((key) {
+            final rows = setGroups[key]!;
+            final distinctCards = rows.map((card) => '${card['valo_card_id']}|${card['language']}|${card['variant']}').toSet().length;
+            final copies = rows.fold<int>(0, (sum, card) => sum + ((card['quantity'] as num?)?.toInt() ?? 1));
+            final parts = key.split('::');
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: line)),
+              child: ListTile(
+                dense: true,
+                leading: const Icon(Icons.collections_bookmark_outlined, color: gold),
+                title: Text(parts.last, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('${_gameLabel(parts.first)} · $distinctCards verschillende registraties · $copies kaarten incl. aantallen', style: const TextStyle(color: muted, fontSize: 11)),
+                trailing: const Icon(Icons.chevron_right, color: muted),
+                onTap: () {
+                  setState(() {
+                    _gameFilter = parts.first;
+                    _searchQuery = parts.last;
+                  });
+                },
+              ),
+            );
           }),
           const SizedBox(height: 12),
           if (filtered.isNotEmpty) ...[
