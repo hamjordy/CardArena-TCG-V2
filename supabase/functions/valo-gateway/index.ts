@@ -141,7 +141,7 @@ const handler = withSupabase({ auth: "user" }, async (request: Request) => {
 
   if (request.method === "GET" && route === "/editions") {
     const params = new URLSearchParams();
-    for (const key of ["game", "language", "cursor", "page_size"]) {
+    for (const key of ["game", "language", "q", "cursor", "page_size"]) {
       const value = url.searchParams.get(key);
       if (value) params.set(key, value);
     }
