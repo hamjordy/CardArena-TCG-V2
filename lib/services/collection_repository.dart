@@ -78,19 +78,20 @@ class CollectionRepository {
     return List<Map<String, dynamic>>.from(rows);
   }
 
-  Future<void> addCardToBinder({
+  Future<Map<String, dynamic>> addCardToBinder({
     required String binderId,
     required String collectionCardId,
     int pageNumber = 1,
     int slotNumber = 1,
   }) async {
     try {
-      await _client.from('binder_cards').insert({
+      final inserted = await _client.from('binder_cards').insert({
         'binder_id': binderId,
         'collection_card_id': collectionCardId,
         'page_number': pageNumber,
         'slot_number': slotNumber,
       }).select('id').single();
+      return Map<String, dynamic>.from(inserted);
     } on PostgrestException catch (error) {
       if (error.code == '23505') {
         final details = '${error.message} ${error.details ?? ''}';
