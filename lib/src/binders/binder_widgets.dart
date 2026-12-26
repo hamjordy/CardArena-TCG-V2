@@ -410,6 +410,12 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return Center(child: Text('Binder laden mislukt: ${snapshot.error}'));
         final rows = snapshot.data ?? const <Map<String, dynamic>>[];
+        final pagesInUse = rows.fold<int>(1, (maxPage, row) {
+          final page = int.tryParse(row['page_number']?.toString() ?? '') ?? 1;
+          return page > maxPage ? page : maxPage;
+        });
+        final cardsOnLastPage = rows.where((row) =>
+          (int.tryParse(row['page_number']?.toString() ?? '') ?? 1) == pagesInUse).length;
         return ListView(padding: const EdgeInsets.all(20), children: [
           Container(height: 140, decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), gradient: const LinearGradient(colors: [Color(0xFF334E7E), _binderPanel])),
             child: const Center(child: Icon(Icons.auto_stories, size: 58, color: Colors.white))),
@@ -420,15 +426,14 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: LinearProgressIndicator(
-              value: (rows.length / 9).clamp(0.0, 1.0),
+              value: (cardsOnLastPage / 9).clamp(0.0, 1.0),
               minHeight: 7,
               backgroundColor: _binderLine,
               valueColor: const AlwaysStoppedAnimation<Color>(_binderGold),
             ),
           ),
           const SizedBox(height: 5),
-          Text('${rows.length % 9} van 9 vakjes gevuld op de huidige pagina • ${((rows.length + 8) ~/ 9)} pagina('
-              '${((rows.length + 8) ~/ 9) == 1 ? 's' : '\u0060s\u0060'}) in gebruik',
+          Text('$cardsOnLastPage van 9 vakjes gevuld op pagina $pagesInUse • $pagesInUse pagina's in gebruik',
               style: const TextStyle(color: _binderMuted, fontSize: 11)),
           const SizedBox(height: 14),
           FilledButton.icon(onPressed: _addCard, icon: const Icon(Icons.add_card), label: const Text('Kaart uit collectie toevoegen')),
