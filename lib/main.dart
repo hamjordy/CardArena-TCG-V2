@@ -826,6 +826,21 @@ class _PortfolioPageState extends State<_PortfolioPage> {
           .map((card) => '${card['game']}|${card['set_name']}|${card['language']}|${card['valo_card_id']}')
           .toSet().length;
       final cardsWithoutSet = allCards.length - cardsWithSet;
+
+      final conditionGroups = <String, int>{};
+      for (final card in allCards) {
+        final condition = (card['condition'] ?? 'Onbekend').toString();
+        final quantity = (card['quantity'] as num?)?.toInt() ?? 1;
+        conditionGroups[condition] = (conditionGroups[condition] ?? 0) + quantity;
+      }
+      final sortedConditions = conditionGroups.entries.toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+      final topValuedCards = allCards.where((card) => card['price_eur'] is num).toList()
+        ..sort((a, b) {
+          final aValue = (a['price_eur'] as num).toDouble() * ((a['quantity'] as num?)?.toInt() ?? 1);
+          final bValue = (b['price_eur'] as num).toDouble() * ((b['quantity'] as num?)?.toInt() ?? 1);
+          return bValue.compareTo(aValue);
+        });
       if (snapshot.hasError) return ListView(padding: const EdgeInsets.all(20), children: [
         const Text('JOUW COLLECTIE', style: TextStyle(color: gold, fontWeight: FontWeight.w800, letterSpacing: 1.4, fontSize: 11)),
         const SizedBox(height: 6),
@@ -917,6 +932,66 @@ class _PortfolioPageState extends State<_PortfolioPage> {
                 Text(_euro(value), style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
               ]));
           }),
+          const SizedBox(height: 18),
+          const Text('Collectie-analytics', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Conditieverdeling', style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              if (sortedConditions.isEmpty)
+                const Text('Nog geen conditiegegevens beschikbaar.', style: TextStyle(color: muted))
+              else ...sortedConditions.map((entry) {
+                final share = quantityTotal == 0 ? 0.0 : entry.value / quantityTotal;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 9),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      Expanded(child: Text(entry.key, style: const TextStyle(fontSize: 12))),
+                      Text('${entry.value} · ${(share * 100).toStringAsFixed(1)}%', style: const TextStyle(color: muted, fontSize: 11)),
+                    ]),
+                    const SizedBox(height: 4),
+                    ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(
+                      value: share, minHeight: 5, backgroundColor: line, color: blue,
+                    )),
+                  ]),
+                );
+              }),
+            ]),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Waardevolste kaarten', style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              if (topValuedCards.isEmpty)
+                const Text('Er zijn nog geen bekende kaartprijzen om te rangschikken.', style: TextStyle(color: muted))
+              else ...topValuedCards.take(5).toList().asMap().entries.map((entry) {
+                final card = entry.value;
+                final price = (card['price_eur'] as num).toDouble();
+                final quantity = (card['quantity'] as num?)?.toInt() ?? 1;
+                final totalCardValue = price * quantity;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: Row(children: [
+                    SizedBox(width: 24, child: Text('${entry.key + 1}.', style: const TextStyle(color: gold, fontWeight: FontWeight.w800))),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text((card['name'] ?? 'Onbekende kaart').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                      Text('${_gameLabel((card['game'] ?? '').toString())} · ${quantity}x · ${_euro(price)} per stuk', style: const TextStyle(color: muted, fontSize: 10)),
+                    ])),
+                    const SizedBox(width: 8),
+                    Text(_euro(totalCardValue), style: const TextStyle(color: gold, fontWeight: FontWeight.w800, fontSize: 12)),
+                  ]),
+                );
+              }),
+              const SizedBox(height: 4),
+              const Text('Rangschikking op opgeslagen EUR-prijs × aantal. Dit is een indicatie op basis van de laatst opgeslagen prijs, geen actuele verkoopgarantie.', style: TextStyle(color: muted, fontSize: 10, height: 1.4)),
+            ]),
+          ),
           const SizedBox(height: 18),
           const Text('Setvoortgang', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
