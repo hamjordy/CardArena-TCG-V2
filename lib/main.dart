@@ -747,11 +747,30 @@ class _PortfolioPageState extends State<_PortfolioPage> {
     );
     if (confirmed != true || !mounted) return;
     try {
-      await CollectionRepository().removeCollectionCard(card['id'].toString());
-      await _refresh();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kaart uit je collectie verwijderd.')));
+      // Read the currently displayed list before deleting so the UI can be
+      // updated deterministically without relying on a FutureBuilder refresh.
+      final currentCards = await _cardsFuture;
+      final cardId = card['id'].toString();
+      await CollectionRepository().removeCollectionCard(cardId);
+      if (!mounted) return;
+      final remainingCards = currentCards
+          .where((item) => item['id'].toString() != cardId)
+          .toList(growable: false);
+      setState(() => _cardsFuture = Future.value(remainingCards));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kaart uit je collectie verwijderd.')),
+      );
+      // Verify against the server in the background; keep the immediate UI
+      // update even if a subsequent refresh is temporarily unavailable.
+      CollectionRepository().getCards().then((serverCards) {
+        if (mounted) setState(() => _cardsFuture = Future.value(serverCards));
+      }).catchError((Object error) {
+        debugPrint('Collectiecontrole na verwijderen mislukt: $error');
+      });
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Verwijderen mislukt: $error')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Verwijderen mislukt: $error')),
+      );
     }
   }
 
