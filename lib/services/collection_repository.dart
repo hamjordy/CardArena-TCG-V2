@@ -128,6 +128,20 @@ class CollectionRepository {
     }).eq('id', binderCardId).select('id').single();
   }
 
+  Future<void> updateWishlistTargetPrice(String wishlistCardId, double? targetPriceEur) async {
+    await _client.from('wishlist_cards').update({
+      'target_price_eur': targetPriceEur,
+    }).eq('id', wishlistCardId).eq('user_id', _userId);
+  }
+
+  Future<void> removeFromWishlist(String wishlistCardId) async {
+    final deleted = await _client.from('wishlist_cards').delete()
+        .eq('id', wishlistCardId).eq('user_id', _userId).select('id').maybeSingle();
+    if (deleted == null) {
+      throw StateError('Deze wishlistkaart bestaat niet meer. Vernieuw de lijst en probeer opnieuw.');
+    }
+  }
+
   Future<List<Map<String, dynamic>>> getWishlist() async {
     final rows = await _client.from('wishlist_cards').select()
         .eq('user_id', _userId).order('created_at', ascending: false);
