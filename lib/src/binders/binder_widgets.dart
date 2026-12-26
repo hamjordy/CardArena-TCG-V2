@@ -277,6 +277,16 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
       );
       if (selected == null) return;
       final existing = await _repo.getBinderCards(widget.binder['id'].toString());
+      final alreadyAdded = existing.any((row) =>
+          row['collection_card_id']?.toString() == selected['id']?.toString());
+      if (alreadyAdded) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Deze kaart staat al in deze binder.')),
+          );
+        }
+        return;
+      }
       final occupied = existing.map((row) =>
         '${row['page_number'] ?? 1}:${row['slot_number'] ?? 1}').toSet();
       var pageNumber = 1;
@@ -294,7 +304,12 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
         pageNumber: pageNumber,
         slotNumber: slotNumber,
       );
-      if (mounted) setState(_reload);
+      if (mounted) {
+        setState(_reload);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Kaart toegevoegd aan je binder.')),
+        );
+      }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Kaart toevoegen mislukt: $e')));
     }
