@@ -693,6 +693,68 @@ class _PortfolioPageState extends State<_PortfolioPage> {
   }
 
   String _euro(double value) => NumberFormat.currency(locale: 'nl_NL', symbol: '€').format(value);
+  Future<void> _editCollectionCard(Map<String, dynamic> card) async {
+    final quantityController = TextEditingController(text: ((card['quantity'] as num?)?.toInt() ?? 1).toString());
+    const conditions = ['Near Mint', 'Lightly Played', 'Moderately Played', 'Heavily Played', 'Damaged'];
+    var condition = conditions.contains(card['condition']) ? card['condition'].toString() : 'Near Mint';
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, setDialogState) => AlertDialog(
+        title: const Text('Kaartgegevens wijzigen'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: quantityController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Aantal', hintText: 'Minimaal 1')),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: condition,
+            decoration: const InputDecoration(labelText: 'Conditie'),
+            items: conditions.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+            onChanged: (value) { if (value != null) setDialogState(() => condition = value); },
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Annuleren')),
+          FilledButton(onPressed: () {
+            final quantity = int.tryParse(quantityController.text.trim());
+            if (quantity == null || quantity < 1) return;
+            Navigator.pop(dialogContext, {'quantity': quantity, 'condition': condition});
+          }, child: const Text('Opslaan')),
+        ],
+      )),
+    );
+    quantityController.dispose();
+    if (result == null || !mounted) return;
+    try {
+      await CollectionRepository().updateCollectionCard(card['id'].toString(),
+        quantity: result['quantity'] as int, condition: result['condition'] as String);
+      await _refresh();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kaartgegevens bijgewerkt.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Wijzigen mislukt: $error')));
+    }
+  }
+
+  Future<void> _removeCollectionCard(Map<String, dynamic> card) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Kaart verwijderen?'),
+        content: Text('Wil je ${card['name'] ?? 'deze kaart'} volledig uit je collectie verwijderen? De kaart wordt ook uit eventuele binders verwijderd als de database-relatie dat toestaat.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Annuleren')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Verwijderen')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await CollectionRepository().removeCollectionCard(card['id'].toString());
+      await _refresh();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kaart uit je collectie verwijderd.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Verwijderen mislukt: $error')));
+    }
+  }
+
 
   @override
   Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
@@ -838,7 +900,20 @@ class _PortfolioPageState extends State<_PortfolioPage> {
                   Text('Taal: ${card['language'] ?? '—'} · Conditie: ${card['condition'] ?? '—'} · Aantal: ${card['quantity'] ?? 1}', style: const TextStyle(color: muted, fontSize: 11)),
                   Text(card['price_observed_at'] == null ? 'Prijsdatum onbekend' : 'Prijs bijgewerkt: ${card['price_observed_at']}', style: const TextStyle(color: muted, fontSize: 10)),
                 ])),
-                Text(card['price_eur'] == null ? '—' : _euro((card['price_eur'] as num).toDouble()), style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
+                Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(card['price_eur'] == null ? '—' : _euro((card['price_eur'] as num).toDouble()), style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
+                  PopupMenuButton<String>(
+                    tooltip: 'Kaart beheren',
+                    onSelected: (action) {
+                      if (action == 'edit') _editCollectionCard(card);
+                      if (action == 'remove') _removeCollectionCard(card);
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'edit', child: Text('Aantal / conditie wijzigen')),
+                      PopupMenuItem(value: 'remove', child: Text('Uit collectie verwijderen')),
+                    ],
+                  ),
+                ]),
               ]),
             )),
           ],
