@@ -810,31 +810,136 @@ class _PortfolioPageState extends State<_PortfolioPage> {
   );
 }
 
-class _WishlistPage extends StatelessWidget {
+class _WishlistPage extends StatefulWidget {
   const _WishlistPage();
   @override
+  State<_WishlistPage> createState() => _WishlistPageState();
+}
+
+class _WishlistPageState extends State<_WishlistPage> {
+  late Future<List<Map<String, dynamic>>> _wishlist;
+  final _repository = CollectionRepository();
+
+  @override
+  void initState() {
+    super.initState();
+    _wishlist = _repository.getWishlist();
+  }
+
+  Future<void> _refresh() async {
+    final next = _repository.getWishlist();
+    setState(() => _wishlist = next);
+    await next;
+  }
+
+  Future<void> _setTargetPrice(Map<String, dynamic> card) async {
+    final controller = TextEditingController(
+      text: card['target_price_eur'] == null ? '' : (card['target_price_eur'] as num).toStringAsFixed(2),
+    );
+    final value = await showDialog<double?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Doelprijs instellen'),
+        content: TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'Doelprijs in euro', prefixText: '€ ', hintText: 'Bijvoorbeeld 12,50'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Annuleren')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, -1), child: const Text('Wissen')),
+          FilledButton(onPressed: () {
+            final parsed = double.tryParse(controller.text.trim().replaceAll(',', '.'));
+            if (controller.text.trim().isNotEmpty && (parsed == null || parsed < 0)) return;
+            Navigator.pop(dialogContext, parsed);
+          }, child: const Text('Opslaan')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null || !mounted) return;
+    try {
+      await _repository.updateWishlistTargetPrice(card['id'].toString(), value < 0 ? null : value);
+      await _refresh();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Doelprijs bijgewerkt.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Doelprijs opslaan mislukt: $error')));
+    }
+  }
+
+  Future<void> _remove(Map<String, dynamic> card) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Kaart verwijderen?'),
+        content: Text('Wil je ${card['name'] ?? 'deze kaart'} uit je wishlist verwijderen?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Annuleren')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Verwijderen')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _repository.removeFromWishlist(card['id'].toString());
+      if (!mounted) return;
+      setState(() => _wishlist = _repository.getWishlist());
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kaart uit wishlist verwijderd.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Verwijderen mislukt: $error')));
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => FutureBuilder<List<Map<String, dynamic>>>(
-    future: CollectionRepository().getWishlist(),
+    future: _wishlist,
     builder: (context, snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-      if (snapshot.hasError) return Center(child: Text('Wishlist laden mislukt: ${snapshot.error}'));
+      if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) return const Center(child: CircularProgressIndicator());
+      if (snapshot.hasError) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text('Wishlist laden mislukt: ${snapshot.error}'),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(onPressed: _refresh, icon: const Icon(Icons.refresh), label: const Text('Opnieuw proberen')),
+      ]));
       final cards = snapshot.data ?? const <Map<String, dynamic>>[];
-      return ListView(padding: const EdgeInsets.all(20), children: [
-        const Text('JOUW VERLANGENLIJST', style: TextStyle(color: gold, fontWeight: FontWeight.w800, letterSpacing: 1.4, fontSize: 11)),
-        const SizedBox(height: 6),
-        const Text('Wishlist', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 16),
-        if (cards.isEmpty) const Text('Je wishlist is nog leeg. Je kunt hier straks kaarten bewaren die je nog zoekt.', style: TextStyle(color: muted, height: 1.5))
-        else ...cards.map((card) => ListTile(
-          contentPadding: const EdgeInsets.symmetric(vertical: 4),
-          leading: const Icon(Icons.favorite, color: gold),
-          title: Text(card['name']?.toString() ?? 'Onbekende kaart'),
-          subtitle: Text('${card['game']} · ${card['set_name'] ?? 'Set onbekend'}'),
-        )),
-      ]);
+      return RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(padding: const EdgeInsets.all(20), children: [
+          const Text('JOUW VERLANGENLIJST', style: TextStyle(color: gold, fontWeight: FontWeight.w800, letterSpacing: 1.4, fontSize: 11)),
+          const SizedBox(height: 6),
+          const Text('Wishlist', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Text('${cards.length} gezochte kaarten', style: const TextStyle(color: muted)),
+          const SizedBox(height: 16),
+          if (cards.isEmpty) const Text('Je wishlist is nog leeg. Scan een kaart en voeg hem toe via de scanner.', style: TextStyle(color: muted, height: 1.5))
+          else ...cards.map((card) => Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: line)),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              leading: (card['image_url'] ?? '').toString().startsWith('https://')
+                ? ClipRRect(borderRadius: BorderRadius.circular(7), child: Image.network(card['image_url'], width: 48, height: 66, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.style, color: muted)))
+                : const Icon(Icons.favorite, color: gold),
+              title: Text(card['name']?.toString() ?? 'Onbekende kaart', style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('${card['game']} · ${card['set_name'] ?? 'Set onbekend'}\nDoelprijs: ${card['target_price_eur'] == null ? 'Niet ingesteld' : _euro((card['target_price_eur'] as num).toDouble())}', style: const TextStyle(color: muted, height: 1.5)),
+              isThreeLine: true,
+              trailing: PopupMenuButton<String>(
+                onSelected: (action) {
+                  if (action == 'price') _setTargetPrice(card);
+                  if (action == 'remove') _remove(card);
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'price', child: Text('Doelprijs instellen')),
+                  PopupMenuItem(value: 'remove', child: Text('Verwijderen')),
+                ],
+              ),
+            ),
+          )),
+        ]),
+      );
     },
   );
 }
+
 class _InfoPage extends StatelessWidget {
   const _InfoPage({required this.icon, required this.title, required this.description, required this.note});
   final IconData icon; final String title, description, note;
