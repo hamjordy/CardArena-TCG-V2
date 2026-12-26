@@ -814,7 +814,8 @@ class _PortfolioPageState extends State<_PortfolioPage> {
         final game = (card['game'] ?? '').toString();
         final setName = (card['set_name'] ?? '').toString().trim();
         if (game.isEmpty || setName.isEmpty) continue;
-        final key = '$game::$setName';
+        final language = (card['language'] ?? '').toString().trim().toLowerCase();
+        final key = '$game::$setName::$language';
         setGroups.putIfAbsent(key, () => <Map<String, dynamic>>[]).add(card);
       }
       final sortedSetKeys = setGroups.keys.toList()
@@ -822,7 +823,7 @@ class _PortfolioPageState extends State<_PortfolioPage> {
       final cardsWithSet = allCards.where((card) => (card['set_name'] ?? '').toString().trim().isNotEmpty).length;
       final uniqueSetCards = setGroups.values
           .expand((rows) => rows)
-          .map((card) => '${card['game']}|${card['valo_card_id']}|${card['language']}|${card['variant']}')
+          .map((card) => '${card['game']}|${card['set_name']}|${card['language']}|${card['valo_card_id']}')
           .toSet().length;
       final cardsWithoutSet = allCards.length - cardsWithSet;
       if (snapshot.hasError) return ListView(padding: const EdgeInsets.all(20), children: [
@@ -931,7 +932,7 @@ class _PortfolioPageState extends State<_PortfolioPage> {
                 Text('$cardsWithoutSet registraties hebben nog geen setnaam; die tellen niet mee in het setoverzicht.', style: const TextStyle(color: muted, fontSize: 11, height: 1.4)),
               ],
               const SizedBox(height: 8),
-              const Text('Dit overzicht telt alleen kaarten die je zelf hebt toegevoegd. Een setpercentage verschijnt pas zodra Valo.Data de volledige setomvang levert.', style: TextStyle(color: muted, fontSize: 11, height: 1.4)),
+              const Text('Dit overzicht telt alleen kaarten die je zelf hebt toegevoegd. Per set wordt de officiële omvang bij Valo.Data opgehaald; ontbrekende setgegevens blijven onbekend.', style: TextStyle(color: muted, fontSize: 11, height: 1.4)),
             ])),
           const SizedBox(height: 12),
           const Text('Sets in je collectie', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
@@ -940,22 +941,46 @@ class _PortfolioPageState extends State<_PortfolioPage> {
             const Text('Zodra je kaarten met een bekende setnaam opslaat, verschijnen je sets hier.', style: TextStyle(color: muted, height: 1.45))
           else ...sortedSetKeys.map((key) {
             final rows = setGroups[key]!;
-            final distinctCards = rows.map((card) => '${card['valo_card_id']}|${card['language']}|${card['variant']}').toSet().length;
+            final distinctCards = rows.map((card) => card['valo_card_id'].toString()).toSet().length;
             final copies = rows.fold<int>(0, (sum, card) => sum + ((card['quantity'] as num?)?.toInt() ?? 1));
             final parts = key.split('::');
+            final setGame = parts[0];
+            final setName = parts[1];
+            final setLanguage = parts.length > 2 && parts[2].isNotEmpty ? parts[2] : null;
             return Container(
               margin: const EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: line)),
               child: ListTile(
                 dense: true,
                 leading: const Icon(Icons.collections_bookmark_outlined, color: gold),
-                title: Text(parts.last, style: const TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: Text('${_gameLabel(parts.first)} · $distinctCards verschillende registraties · $copies kaarten incl. aantallen', style: const TextStyle(color: muted, fontSize: 11)),
+                title: Text(setName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${_gameLabel(setGame)}${setLanguage == null ? '' : ' · ${setLanguage.toUpperCase()}'} · $distinctCards unieke kaarten · $copies incl. aantallen', style: const TextStyle(color: muted, fontSize: 11)),
+                  const SizedBox(height: 5),
+                  FutureBuilder<Map<String, dynamic>?>(
+                    future: ValoGatewayClient().editionInfo(game: setGame, name: setName, language: setLanguage),
+                    builder: (context, editionSnapshot) {
+                      if (editionSnapshot.connectionState == ConnectionState.waiting) {
+                        return const Text('Setomvang ophalen…', style: TextStyle(color: muted, fontSize: 10));
+                      }
+                      final total = (editionSnapshot.data?['card_count'] as num?)?.toInt();
+                      if (total == null || total <= 0) {
+                        return const Text('Officiële setomvang niet beschikbaar', style: TextStyle(color: muted, fontSize: 10));
+                      }
+                      final percent = (distinctCards / total * 100).clamp(0, 100).toDouble();
+                      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('$distinctCards / $total kaarten · ${percent.toStringAsFixed(1)}%', style: const TextStyle(color: gold, fontSize: 11, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 4),
+                        ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(value: percent / 100, minHeight: 5, backgroundColor: line, color: gold)),
+                      ]);
+                    },
+                  ),
+                ]),
                 trailing: const Icon(Icons.chevron_right, color: muted),
                 onTap: () {
                   setState(() {
-                    _gameFilter = parts.first;
-                    _searchQuery = parts.last;
+                    _gameFilter = setGame;
+                    _searchQuery = setName;
                   });
                 },
               ),
