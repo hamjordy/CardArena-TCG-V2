@@ -742,7 +742,7 @@ class _PortfolioPageState extends State<_PortfolioPage> {
               const SizedBox(height: 14),
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('$quantityTotal'.replaceFirst('$', ''), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                  Text('$quantityTotal', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
                   const Text('kaarten incl. aantallen', style: TextStyle(color: muted, fontSize: 11)),
                 ]),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -758,7 +758,7 @@ class _PortfolioPageState extends State<_PortfolioPage> {
               const SizedBox(width: 10),
               Expanded(child: Text(missingPrices == 0
                 ? 'Voor alle getoonde registraties is een EUR-prijs opgeslagen.'
-                : '$missingPrices'.replaceFirst('$', '') + ' registraties hebben geen bekende EUR-prijs. Deze tellen niet mee als €0.', style: const TextStyle(color: muted, height: 1.4))),
+                : '$missingPrices' + ' registraties hebben geen bekende EUR-prijs. Deze tellen niet mee als €0.', style: const TextStyle(color: muted, height: 1.4))),
             ])),
           const SizedBox(height: 18),
           const Text('Collectie per TCG', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
@@ -774,7 +774,7 @@ class _PortfolioPageState extends State<_PortfolioPage> {
               child: Row(children: [
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(_gameLabel(game), style: const TextStyle(fontWeight: FontWeight.w800)),
-                  Text('$count'.replaceFirst('$', '') + ' kaarten · $unknown'.replaceFirst('$', '') + ' zonder prijs', style: const TextStyle(color: muted, fontSize: 11)),
+                  Text('$count' + ' kaarten · $unknown'.replaceFirst('$', '') + ' zonder prijs', style: const TextStyle(color: muted, fontSize: 11)),
                 ])),
                 Text(_euro(value), style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
               ]));
