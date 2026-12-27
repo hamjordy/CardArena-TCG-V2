@@ -412,7 +412,8 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                             tooltip: 'Controleer certificaat bij PSA',
                             icon: const Icon(Icons.verified_outlined, color: _psaGold),
                             onPressed: () async {
-                              final uri = Uri.https('www.psacard.com', '/cert/$cert');
+                              final certNumber = (slab['cert_number'] ?? '').toString().trim();
+                              final uri = Uri.https('www.psacard.com', '/cert/$certNumber');
                               await launchUrl(uri, mode: LaunchMode.externalApplication);
                             },
                           ),
