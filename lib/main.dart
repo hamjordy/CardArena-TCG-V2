@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'services/valo_gateway_client.dart';
 import 'services/collection_repository.dart';
 import 'src/binders/binder_widgets.dart';
+import 'widgets/card_detail_view.dart';
 
 const bg = Color(0xFF080D17), panel = Color(0xFF111C30), panel2 = Color(0xFF17243A);
 const line = Color(0xFF344A68), blue = Color(0xFF2868FF), muted = Color(0xFF91A2B8), gold = Color(0xFFE2C36C);
@@ -759,6 +760,7 @@ class _ScannerPageState extends State<_ScannerPage> {
             candidate: candidate,
             title: _cardText(candidate, 'name_en') == '—' ? _cardText(candidate, 'name') : _cardText(candidate, 'name_en'),
             onConfirm: _loadingPrices ? null : () => _loadPrices(candidate),
+            onTap: () => CardDetailView.show(context, candidate['card'] is Map ? Map<String, dynamic>.from(candidate['card'] as Map) : candidate, game: _games[_game] ?? _game),
           ),
         if (_candidates.isEmpty && status == 'no_match')
           const Padding(padding: EdgeInsets.only(top: 12), child: Text('Probeer een foto met minder schittering en de volledige kaart in beeld.', style: TextStyle(color: muted))),
@@ -823,10 +825,11 @@ class _ScannerPageState extends State<_ScannerPage> {
 }
 
 class _CandidateTile extends StatelessWidget {
-  const _CandidateTile({required this.candidate, required this.title, required this.onConfirm});
+  const _CandidateTile({required this.candidate, required this.title, required this.onConfirm, this.onTap});
   final Map<String, dynamic> candidate;
   final String title;
   final VoidCallback? onConfirm;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -834,7 +837,7 @@ class _CandidateTile extends StatelessWidget {
     final edition = card['edition'] is Map ? (card['edition'] as Map)['name']?.toString() : null;
     final imageUrl = card['image_url']?.toString();
     final score = candidate['score']?.toString();
-    return Container(margin: const EdgeInsets.only(top: 10), padding: const EdgeInsets.all(12),
+    return InkWell(onTap: onTap, borderRadius: BorderRadius.circular(16), child: Container(margin: const EdgeInsets.only(top: 10), padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
       child: Row(children: [
         if (imageUrl != null && imageUrl.startsWith('https://'))
@@ -853,7 +856,7 @@ class _CandidateTile extends StatelessWidget {
             child: Text(onConfirm == null ? 'Prijzen ophalen…' : 'Bevestig kaart & haal prijzen op'),
           ),
         ])),
-      ]));
+      ])));
   }
 }
 
@@ -1007,63 +1010,33 @@ class _PortfolioPageState extends State<_PortfolioPage> {
   }
 
   Future<void> _showCardDetails(Map<String, dynamic> card) async {
-    final quantity = (card['quantity'] as num?)?.toInt() ?? 1;
-    final unitPrice = (card['price_eur'] as num?)?.toDouble();
-    final imageUrl = (card['image_url'] ?? '').toString();
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: panel,
-        title: Text((card['name'] ?? 'Onbekende kaart').toString()),
-        content: SingleChildScrollView(child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (imageUrl.startsWith('https://'))
-              Center(child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.network(imageUrl, height: 220, fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const SizedBox(height: 90, child: Icon(Icons.style, size: 48, color: muted))),
-              )),
-            const SizedBox(height: 14),
-            _detailRow('TCG', _gameLabel((card['game'] ?? '').toString())),
-            _detailRow('Set', (card['set_name'] ?? 'Onbekend').toString()),
-            _detailRow('Kaartnummer', (card['card_number'] ?? 'Onbekend').toString()),
-            _detailRow('Taal', (card['language'] ?? 'Niet opgegeven').toString()),
-            _detailRow('Uitvoering', (card['variant'] ?? 'Standaard / niet opgegeven').toString()),
-            _detailRow('Conditie', (card['condition'] ?? 'Near Mint').toString()),
-            _detailRow('Aantal', quantity.toString()),
-            _detailRow('Prijs per kaart', unitPrice == null ? 'Onbekend' : _euro(unitPrice)),
-            _detailRow('Totale opgeslagen waarde', unitPrice == null ? 'Onbekend' : _euro(unitPrice * quantity)),
-            _detailRow('Prijsbron', (card['price_source'] ?? 'Onbekend').toString()),
-            _detailRow('Prijsdatum', (card['price_observed_at'] ?? 'Onbekend').toString()),
-            const SizedBox(height: 8),
-            const Text('Waarde is gebaseerd op de laatst opgeslagen Valo.Data-notering en is geen gegarandeerde verkoopprijs.',
-              style: TextStyle(color: muted, fontSize: 11, height: 1.4)),
-          ],
-        )),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Sluiten')),
-          OutlinedButton(
-            onPressed: quantity <= 1 ? null : () {
-              Navigator.pop(dialogContext);
-              _adjustCollectionQuantity(card, -1);
-            },
-            child: const Text('−1'),
-          ),
-          OutlinedButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _adjustCollectionQuantity(card, 1);
-            },
-            child: const Text('+1'),
-          ),
-          FilledButton(onPressed: () {
-            Navigator.pop(dialogContext);
+    await CardDetailView.show(
+      context,
+      card,
+      game: _gameLabel((card['game'] ?? '').toString()),
+      actions: [
+        OutlinedButton(
+          onPressed: ((card['quantity'] as num?)?.toInt() ?? 1) <= 1 ? null : () {
+            Navigator.pop(context);
+            _adjustCollectionQuantity(card, -1);
+          },
+          child: const Text('−1'),
+        ),
+        OutlinedButton(
+          onPressed: () {
+            Navigator.pop(context);
+            _adjustCollectionQuantity(card, 1);
+          },
+          child: const Text('+1'),
+        ),
+        FilledButton(
+          onPressed: () {
+            Navigator.pop(context);
             _editCollectionCard(card);
-          }, child: const Text('Gegevens wijzigen')),
-        ],
-      ),
+          },
+          child: const Text('Gegevens wijzigen'),
+        ),
+      ],
     );
   }
 
