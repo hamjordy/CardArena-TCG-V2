@@ -712,6 +712,34 @@ class _PortfolioPageState extends State<_PortfolioPage> {
     }
   }
 
+  dynamic _storedCardField(Map<String, dynamic> row, String field) {
+    final direct = row[field];
+    if (direct != null && direct.toString().trim().isNotEmpty) return direct;
+    final data = row['card_data'];
+    if (data is! Map) return null;
+    final candidate = data['candidate'];
+    if (candidate is! Map) return null;
+    final rawCard = candidate['card'];
+    final card = rawCard is Map ? rawCard : candidate;
+    dynamic value;
+    switch (field) {
+      case 'set_name':
+        value = card['edition'];
+        if (value is Map) value = value['name'];
+        break;
+      case 'card_number': value = card['number']; break;
+      case 'variant': value = card['finish'] ?? card['variant']; break;
+      default: value = card[field];
+    }
+    return value;
+  }
+
+  String _storedText(Map<String, dynamic> row, String field, {String fallback = ''}) {
+    final value = _storedCardField(row, field);
+    final text = value?.toString().trim() ?? '';
+    return text.isEmpty ? fallback : text;
+  }
+
   String _euro(double value) => NumberFormat.currency(locale: 'nl_NL', symbol: '€').format(value);
   Future<void> _showCardDetails(Map<String, dynamic> card) async {
     final quantity = (card['quantity'] as num?)?.toInt() ?? 1;
@@ -894,37 +922,31 @@ class _PortfolioPageState extends State<_PortfolioPage> {
         ...allCards.map((c) => (c['game'] ?? '').toString().trim().toLowerCase()).where((g) => g.isNotEmpty),
       }.toList()..sort();
       final query = _searchQuery.trim().toLowerCase();
-      final availableSets = allCards
-          .where((card) => _gameFilter == 'Alle' || (card['game'] ?? '').toString() == _gameFilter)
-          .map((card) => (card['set_name'] ?? '').toString().trim())
+      final cardsForGame = allCards.where((card) =>
+          _gameFilter == 'Alle' || (card['game'] ?? '').toString() == _gameFilter).toList();
+      final availableSets = cardsForGame.map((card) => _storedText(card, 'set_name'))
           .where((value) => value.isNotEmpty).toSet().toList()
         ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-      final availableLanguages = allCards
-          .where((card) => _gameFilter == 'Alle' || (card['game'] ?? '').toString() == _gameFilter)
-          .map((card) => (card['language'] ?? '').toString().trim())
+      final availableLanguages = cardsForGame.map((card) => _storedText(card, 'language'))
           .where((value) => value.isNotEmpty).toSet().toList()
         ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-      final availableVariants = allCards
-          .where((card) => _gameFilter == 'Alle' || (card['game'] ?? '').toString() == _gameFilter)
-          .map((card) => (card['variant'] ?? '').toString().trim())
+      final availableVariants = cardsForGame.map((card) => _storedText(card, 'variant'))
           .where((value) => value.isNotEmpty).toSet().toList()
         ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-      final availableConditions = allCards
-          .where((card) => _gameFilter == 'Alle' || (card['game'] ?? '').toString() == _gameFilter)
-          .map((card) => (card['condition'] ?? 'Near Mint').toString().trim())
+      final availableConditions = cardsForGame.map((card) => _storedText(card, 'condition', fallback: 'Near Mint'))
           .where((value) => value.isNotEmpty).toSet().toList()
         ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
       final filtered = allCards.where((card) {
         final gameMatches = _gameFilter == 'Alle' || (card['game'] ?? '').toString() == _gameFilter;
-        final cardSet = (card['set_name'] ?? '').toString().trim();
-        final cardLanguage = (card['language'] ?? '').toString().trim();
+        final cardSet = _storedText(card, 'set_name');
+        final cardLanguage = _storedText(card, 'language');
         final setMatches = _setFilter == 'Alle' || cardSet.toLowerCase() == _setFilter.toLowerCase();
         final languageMatches = _languageFilter == 'Alle' || cardLanguage.toLowerCase() == _languageFilter.toLowerCase();
-        final cardVariant = (card['variant'] ?? '').toString().trim();
-        final cardCondition = (card['condition'] ?? 'Near Mint').toString().trim();
+        final cardVariant = _storedText(card, 'variant');
+        final cardCondition = _storedText(card, 'condition', fallback: 'Near Mint');
         final variantMatches = _variantFilter == 'Alle' || cardVariant.toLowerCase() == _variantFilter.toLowerCase();
         final conditionMatches = _conditionFilter == 'Alle' || cardCondition.toLowerCase() == _conditionFilter.toLowerCase();
-        final searchable = [card['name'], card['set_name'], card['card_number'], card['language'], card['variant'], card['game']]
+        final searchable = [card['name'], _storedText(card, 'set_name'), _storedText(card, 'card_number'), _storedText(card, 'language'), _storedText(card, 'variant'), card['game']]
             .where((value) => value != null).join(' ').toLowerCase();
         return gameMatches && setMatches && languageMatches && variantMatches && conditionMatches && (query.isEmpty || searchable.contains(query));
       }).toList();
