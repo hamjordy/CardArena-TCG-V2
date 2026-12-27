@@ -499,7 +499,7 @@ class _CatalogHomeState extends State<_CatalogHome> {
               if (!mounted) return;
               await CardDetailView.show(context, priced, game: game);
             },
-            trailing: Wrap(mainAxisSize: MainAxisSize.min, spacing: 2, children: [
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               IconButton(
                 onPressed: () => _addCatalogCardToWishlist(item),
                 icon: const Icon(Icons.favorite_border, color: gold),
