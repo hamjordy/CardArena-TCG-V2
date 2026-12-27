@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/collection_repository.dart';
+import '../../widgets/card_detail_view.dart';
 
 const _binderPanel = Color(0xFF111C30);
 const _binderLine = Color(0xFF344A68);
@@ -231,18 +232,30 @@ Widget _buildBinderPage(
               ]),
         );
         if (row == null) return tile;
-        return PopupMenuButton<String>(
-          tooltip: 'Beheer kaart',
-          onSelected: (action) {
-            if (action == 'move') onMove(row);
-            if (action == 'remove') onRemove(row);
-          },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'move', child: Text('Verplaats naar eerste vrije plek')),
-            PopupMenuItem(value: 'remove', child: Text('Verwijder uit binder')),
-          ],
-          child: tile,
-        );
+        return Stack(children: [
+          Positioned.fill(child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => CardDetailView.show(
+              context,
+              {...card, 'game': card['game'] ?? card['tcg']},
+              game: _gameLabel(card['game']?.toString() ?? card['tcg']?.toString() ?? ''),
+            ),
+            child: tile,
+          )),
+          Positioned(top: 0, right: 0, child: PopupMenuButton<String>(
+            padding: EdgeInsets.zero,
+            iconSize: 17,
+            tooltip: 'Beheer kaart',
+            onSelected: (action) {
+              if (action == 'move') onMove(row);
+              if (action == 'remove') onRemove(row);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'move', child: Text('Verplaats naar eerste vrije plek')),
+              PopupMenuItem(value: 'remove', child: Text('Verwijder uit binder')),
+            ],
+          )),
+        ]);
       },
     ),
   ]);
