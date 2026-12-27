@@ -1952,7 +1952,29 @@ class _PortfolioPageState extends State<_PortfolioPage> {
                 child: const Text('Nog geen prijsveranderingen geregistreerd. Na een volgende prijscontrole worden verschillen hier bijgehouden.', style: TextStyle(color: muted, height: 1.4)),
               );
             }
-            return Column(children: movements.take(10).map((movement) {
+            final netChange = movements.fold<double>(
+              0, (total, movement) => total + (movement['difference'] as double));
+            final rising = movements.where((movement) =>
+                (movement['difference'] as double) > 0).length;
+            final falling = movements.where((movement) =>
+                (movement['difference'] as double) < 0).length;
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: line)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Netto prijsverschil van gevolgde kaarten', style: TextStyle(color: muted, fontSize: 11)),
+                  const SizedBox(height: 4),
+                  Text('${netChange > 0 ? '+' : ''}${_euro(netChange)}',
+                    style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900,
+                      color: netChange > 0 ? Colors.greenAccent : netChange < 0 ? Colors.redAccent : muted)),
+                  const SizedBox(height: 4),
+                  Text('${rising} gestegen · ${falling} gedaald · ${movements.length} met prijsverandering',
+                    style: const TextStyle(color: muted, fontSize: 11)),
+                ]),
+              ),
+              ...movements.take(10).map((movement) {
               final difference = movement['difference'] as double;
               final up = difference > 0;
               return Container(
@@ -1971,7 +1993,8 @@ class _PortfolioPageState extends State<_PortfolioPage> {
                   ]),
                 ]),
               );
-            }).toList());
+            }),
+            ]);
           }),
           const SizedBox(height: 18),
           const Text('Collectie-analytics', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
