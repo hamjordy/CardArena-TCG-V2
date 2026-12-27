@@ -150,6 +150,7 @@ class ValoGatewayClient {
     required String query,
     String? language,
     int pageSize = 50,
+    String? cursor,
   }) async {
     final trimmed = query.trim();
     if (trimmed.length < 2) {
@@ -161,6 +162,7 @@ class ValoGatewayClient {
       'page_size': pageSize.clamp(1, 100).toString(),
     };
     if (language != null && language.isNotEmpty) params['language'] = language;
+    if (cursor != null && cursor.isNotEmpty) params['cursor'] = cursor;
     final response = await _http.get(
       Uri.parse('$_baseUrl/cards/search').replace(queryParameters: params),
       headers: _headers,
