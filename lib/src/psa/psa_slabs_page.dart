@@ -181,6 +181,105 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
     }
   }
 
+  Future<void> _showSlabDetails(Map<String, dynamic> slab) async {
+    final cert = (slab['cert_number'] ?? '').toString().trim();
+    final photoUrl = (slab['slab_photo_signed_url'] ?? '').toString();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: _psaPanel,
+        insetPadding: const EdgeInsets.all(18),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: _psaLine),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560, maxHeight: 760),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(children: [
+                  const Expanded(child: Text('PSA GRADED CARD',
+                    style: TextStyle(color: _psaGold, fontSize: 11,
+                      letterSpacing: 1.6, fontWeight: FontWeight.w900))),
+                  IconButton(onPressed: () => Navigator.pop(dialogContext),
+                    icon: const Icon(Icons.close)),
+                ]),
+                const SizedBox(height: 8),
+                if (photoUrl.startsWith('http'))
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.network(photoUrl, width: double.infinity,
+                      height: 330, fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => _slabPhotoPlaceholder()),
+                  )
+                else
+                  SizedBox(width: double.infinity, height: 220,
+                    child: _slabPhotoPlaceholder()),
+                const SizedBox(height: 18),
+                Text(slab['card_name']?.toString() ?? 'PSA-kaart',
+                  style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Container(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    decoration: BoxDecoration(color: _psaGold.withValues(alpha: .16),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _psaGold.withValues(alpha: .55))),
+                    child: Text('PSA ${slab['grade']}',
+                      style: const TextStyle(color: _psaGold, fontSize: 18, fontWeight: FontWeight.w900))),
+                  const SizedBox(width: 10),
+                  if (cert.isNotEmpty) Expanded(child: Text('Cert. $cert',
+                    style: const TextStyle(color: _psaMuted, fontWeight: FontWeight.w700))),
+                ]),
+                const SizedBox(height: 18),
+                const Divider(color: _psaLine),
+                _detailRow('TCG', slab['game']),
+                _detailRow('Set / editie', slab['set_name']),
+                _detailRow('Kaartnummer', slab['card_number']),
+                _detailRow('Taal', slab['language']),
+                _detailRow('Jaar', slab['year_label']),
+                _detailRow('Collectiekoppeling',
+                  (slab['collection_card_id'] ?? '').toString().isEmpty ? 'Geen' : 'Gekoppeld'),
+                const SizedBox(height: 18),
+                if (cert.isNotEmpty)
+                  SizedBox(width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () async {
+                        final uri = Uri.https('www.psacard.com', '/cert');
+                        await launchUrl(uri, mode: LaunchMode.externalApplication);
+                      },
+                      icon: const Icon(Icons.verified_outlined),
+                      label: const Text('Controleer certificaat bij PSA'),
+                    )),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _slabPhotoPlaceholder() => Container(
+    decoration: BoxDecoration(color: const Color(0xFF182944),
+      borderRadius: BorderRadius.circular(16), border: Border.all(color: _psaLine)),
+    child: const Center(child: Icon(Icons.workspace_premium, color: _psaGold, size: 72)),
+  );
+
+  Widget _detailRow(String label, Object? value) {
+    final text = (value ?? '').toString().trim();
+    if (text.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(width: 125, child: Text(label, style: const TextStyle(color: _psaMuted))),
+        Expanded(child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700))),
+      ]),
+    );
+  }
+
   Future<void> _deleteSlab(Map<String, dynamic> slab) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -289,6 +388,7 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                   child: Container(
                     decoration: BoxDecoration(color: _psaPanel, borderRadius: BorderRadius.circular(16), border: Border.all(color: _psaLine)),
                     child: ListTile(
+                      onTap: () => _showSlabDetails(slab),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
                       leading: Container(width: 52, height: 68,
                         decoration: BoxDecoration(color: const Color(0xFF182944), borderRadius: BorderRadius.circular(9),
