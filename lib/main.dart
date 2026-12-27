@@ -1544,7 +1544,9 @@ class _PortfolioPageState extends State<_PortfolioPage> {
         final quantity = (card['quantity'] as num?)?.toInt() ?? 1;
         return sum + (price is num ? price.toDouble() * quantity : 0);
       });
-      final missingPrices = filtered.where((c) => c['price_eur'] == null).length;
+      final pricedRegistrations = filtered.where((c) => c['price_eur'] is num).length;
+      final missingPrices = filtered.length - pricedRegistrations;
+      final priceCoverage = filtered.isEmpty ? 0.0 : pricedRegistrations / filtered.length;
       final quantityTotal = filtered.fold<int>(0, (sum, c) => sum + ((c['quantity'] as num?)?.toInt() ?? 1));
       final setGroups = <String, List<Map<String, dynamic>>>{};
       for (final card in filtered) {
@@ -1757,6 +1759,34 @@ class _PortfolioPageState extends State<_PortfolioPage> {
                 ? 'Voor alle getoonde registraties is een EUR-prijs opgeslagen.'
                 : '$missingPrices' + ' registraties hebben geen bekende EUR-prijs. Deze tellen niet mee als €0.', style: const TextStyle(color: muted, height: 1.4))),
             ])),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: line)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                const Text('Prijsdekking collectie', style: TextStyle(fontWeight: FontWeight.w800)),
+                Text('${(priceCoverage * 100).toStringAsFixed(0)}%',
+                    style: const TextStyle(color: gold, fontWeight: FontWeight.w900)),
+              ]),
+              const SizedBox(height: 9),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: priceCoverage,
+                  minHeight: 9,
+                  backgroundColor: panel2,
+                  valueColor: const AlwaysStoppedAnimation<Color>(gold),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text('$pricedRegistrations van ${filtered.length} registraties met bekende EUR-prijs · $missingPrices zonder prijs',
+                  style: const TextStyle(color: muted, fontSize: 11)),
+              const SizedBox(height: 4),
+              const Text('Gebaseerd op opgeslagen Valo.Data-prijzen; ververs de prijzen om de dekking bij te werken.',
+                  style: TextStyle(color: muted, fontSize: 10, height: 1.4)),
+            ]),
+          ),
           const SizedBox(height: 18),
           const Text('Collectie per TCG', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
