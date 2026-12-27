@@ -1861,6 +1861,8 @@ class _WishlistPageState extends State<_WishlistPage> {
   String _searchQuery = '';
   String _gameFilter = 'Alle';
   String _sortOrder = 'Naam A-Z';
+  bool _priceRefreshBusy = false;
+  final Map<String, double> _liveWishlistPrices = {};
   late Future<List<Map<String, dynamic>>> _wishlist;
   String _euro(double value) => NumberFormat.currency(locale: 'nl_NL', symbol: '€').format(value);
   final _repository = CollectionRepository();
@@ -1877,6 +1879,42 @@ class _WishlistPageState extends State<_WishlistPage> {
     await next;
   }
 
+  Future<void> _refreshWishlistPrices(List<Map<String, dynamic>> cards) async {
+    if (_priceRefreshBusy || cards.isEmpty) return;
+    setState(() => _priceRefreshBusy = true);
+    var updated = 0;
+    final nextPrices = <String, double>{};
+    final valo = ValoGatewayClient();
+    for (final card in cards) {
+      final rawData = card['card_data'];
+      final detailCard = <String, dynamic>{
+        if (rawData is Map) ...Map<String, dynamic>.from(rawData),
+        ...card,
+      };
+      final priced = await _cardWithValoPrice(valo, detailCard);
+      final value = priced['price_eur'];
+      if (value is num) {
+        nextPrices[card['id'].toString()] = value.toDouble();
+        updated++;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _liveWishlistPrices..clear()..addAll(nextPrices);
+      _priceRefreshBusy = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('$updated van ${cards.length} wishlistkaarten hebben een actuele EUR-prijs.'),
+    ));
+  }
+
+  String _wishlistPriceLabel(Map<String, dynamic> card) {
+    final price = _liveWishlistPrices[card['id'].toString()];
+    if (price == null) return 'Marktprijs: nog niet ververst';
+    final target = (card['target_price_eur'] as num?)?.toDouble();
+    if (target == null) return 'Marktprijs: ${_euro(price)}';
+    return 'Marktprijs: ${_euro(price)} · ${price <= target ? 'op/onder doelprijs' : 'boven doelprijs'}';
+  }
   Future<void> _setTargetPrice(Map<String, dynamic> card) async {
     final controller = TextEditingController(
       text: card['target_price_eur'] == null ? '' : (card['target_price_eur'] as num).toStringAsFixed(2),
@@ -2005,6 +2043,14 @@ class _WishlistPageState extends State<_WishlistPage> {
           const Text('Wishlist', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           Text('${cards.length} gezochte kaarten', style: const TextStyle(color: muted)),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _priceRefreshBusy || cards.isEmpty ? null : () => _refreshWishlistPrices(cards),
+            icon: _priceRefreshBusy
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.currency_exchange),
+            label: Text(_priceRefreshBusy ? 'Prijzen controleren…' : 'Ververs alle marktprijzen'),
+          ),
           const SizedBox(height: 14),
           TextField(
             decoration: const InputDecoration(
@@ -2046,7 +2092,7 @@ class _WishlistPageState extends State<_WishlistPage> {
                 ? ClipRRect(borderRadius: BorderRadius.circular(7), child: Image.network(card['image_url'], width: 48, height: 66, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.style, color: muted)))
                 : const Icon(Icons.favorite, color: gold),
               title: Text(card['name']?.toString() ?? 'Onbekende kaart', style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text('${card['game']} · ${card['set_name'] ?? 'Set onbekend'}\nDoelprijs: ${card['target_price_eur'] == null ? 'Niet ingesteld' : _euro((card['target_price_eur'] as num).toDouble())}', style: const TextStyle(color: muted, height: 1.5)),
+              subtitle: Text('${card['game']} · ${card['set_name'] ?? 'Set onbekend'}\nDoelprijs: ${card['target_price_eur'] == null ? 'Niet ingesteld' : _euro((card['target_price_eur'] as num).toDouble())}\n${_wishlistPriceLabel(card)}', style: const TextStyle(color: muted, height: 1.5)),
               isThreeLine: true,
               trailing: PopupMenuButton<String>(
                 onSelected: (action) {
