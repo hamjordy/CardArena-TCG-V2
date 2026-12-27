@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../services/psa_slab_repository.dart';
 
 const _psaBg = Color(0xFF080D17);
@@ -196,7 +197,7 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('PSA-label scanner', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                   const SizedBox(height: 5),
-                  const Text('Fotografeer het PSA-label. OCR leest tekst; controleer certificaatnummer en grade altijd zelf.', style: TextStyle(color: _psaMuted, height: 1.4)),
+                  const Text('Fotografeer het PSA-label. OCR leest tekst; controleer certificaatnummer en grade altijd zelf. Vanuit een opgeslagen slab kun je het nummer daarna op de officiële PSA-site opzoeken.', style: TextStyle(color: _psaMuted, height: 1.4)),
                   if (_scanPhoto != null) ...[
                     const SizedBox(height: 12),
                     ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File(_scanPhoto!.path), height: 170, width: double.infinity, fit: BoxFit.contain)),
@@ -268,6 +269,15 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                         if ((slab['cert_number'] ?? '').toString().isNotEmpty) 'Cert. ' + slab['cert_number'].toString(),
                       ].join(' · '), style: const TextStyle(color: _psaMuted, fontSize: 11)),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if ((slab['cert_number'] ?? '').toString().trim().isNotEmpty)
+                          IconButton(
+                            tooltip: 'Controleer certificaat bij PSA',
+                            icon: const Icon(Icons.verified_outlined, color: _psaGold),
+                            onPressed: () async {
+                              final uri = Uri.https('www.psacard.com', '/cert');
+                              await launchUrl(uri, mode: LaunchMode.externalApplication);
+                            },
+                          ),
                         Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                           decoration: BoxDecoration(color: _psaGold.withValues(alpha: .14), borderRadius: BorderRadius.circular(10)),
                           child: Text('PSA ' + slab['grade'].toString(), style: const TextStyle(color: _psaGold, fontWeight: FontWeight.w900))),
