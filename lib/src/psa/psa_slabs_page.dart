@@ -377,6 +377,12 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
       future: _slabs,
       builder: (context, snapshot) {
         final slabs = snapshot.data ?? const <Map<String, dynamic>>[];
+        final totalEstimatedValue = slabs.fold<double>(0, (total, slab) {
+          final parsed = double.tryParse((slab['estimated_value_eur'] ?? '').toString());
+          return total + (parsed ?? 0);
+        });
+        final valuedSlabCount = slabs.where((slab) => slab['estimated_value_eur'] != null).length;
+        final totalValueLabel = '€ ' + totalEstimatedValue.toStringAsFixed(2).replaceAll('.', ',');
         return RefreshIndicator(
           onRefresh: _reload,
           child: ListView(
@@ -433,6 +439,9 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Text('PSA graded collectie', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                     Text(slabs.length.toString() + ' slabs opgeslagen', style: const TextStyle(color: _psaMuted, fontSize: 12)),
+                    const SizedBox(height: 5),
+                    Text(totalValueLabel + ' geschatte totaalwaarde', style: const TextStyle(color: _psaGold, fontSize: 17, fontWeight: FontWeight.w900)),
+                    Text(valuedSlabCount.toString() + ' van ' + slabs.length.toString() + ' slabs met een ingevoerde waardering', style: const TextStyle(color: _psaMuted, fontSize: 11)),
                   ])),
                 ]),
               ),
@@ -471,6 +480,7 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                         slab['game']?.toString() ?? '',
                         if ((slab['set_name'] ?? '').toString().isNotEmpty) slab['set_name'].toString(),
                         if ((slab['cert_number'] ?? '').toString().isNotEmpty) 'Cert. ' + slab['cert_number'].toString(),
+                        if (slab['estimated_value_eur'] != null) '€ ' + (double.tryParse(slab['estimated_value_eur'].toString())?.toStringAsFixed(2) ?? slab['estimated_value_eur'].toString()),
                         if ((slab['collection_card_id'] ?? '').toString().isNotEmpty) 'Gekoppeld aan collectie',
                       ].join(' · '), style: const TextStyle(color: _psaMuted, fontSize: 11)),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
