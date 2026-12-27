@@ -1170,7 +1170,17 @@ class _PortfolioPageState extends State<_PortfolioPage> {
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(card['name']?.toString() ?? 'Onbekende kaart', style: const TextStyle(fontWeight: FontWeight.w800)),
                   Text('${_gameLabel((card['game'] ?? '').toString())} · ${card['set_name'] ?? 'Set onbekend'} · ${card['card_number'] ?? '—'}', style: const TextStyle(color: muted, fontSize: 11)),
-                  Text('Taal: ${card['language'] ?? '—'} · Conditie: ${card['condition'] ?? '—'} · Aantal: ${card['quantity'] ?? 1}', style: const TextStyle(color: muted, fontSize: 11)),
+                  Text('Conditie: ${card['condition'] ?? 'Near Mint'} · Aantal: ${card['quantity'] ?? 1}', style: const TextStyle(color: muted, fontSize: 11)),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 5, runSpacing: 5, children: [
+                    if ((card['language'] ?? '').toString().trim().isNotEmpty)
+                      _CollectionTag(label: (card['language']).toString(), icon: Icons.language),
+                    if ((card['variant'] ?? '').toString().trim().isNotEmpty)
+                      _CollectionTag(label: (card['variant']).toString(), icon: Icons.auto_awesome, accent: gold),
+                    if ((card['condition'] ?? '').toString().trim().isNotEmpty)
+                      _CollectionTag(label: (card['condition']).toString(), icon: Icons.verified_outlined),
+                  ]),
+                  const SizedBox(height: 4),
                   Text(card['price_observed_at'] == null ? 'Prijsdatum onbekend' : 'Prijs bijgewerkt: ${card['price_observed_at']}', style: const TextStyle(color: muted, fontSize: 10)),
                 ])),
                 Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1197,6 +1207,29 @@ class _PortfolioPageState extends State<_PortfolioPage> {
         ]),
       );
     },
+  );
+}
+
+
+class _CollectionTag extends StatelessWidget {
+  const _CollectionTag({required this.label, required this.icon, this.accent = muted});
+  final String label;
+  final IconData icon;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+    decoration: BoxDecoration(
+      color: accent.withValues(alpha: .10),
+      borderRadius: BorderRadius.circular(7),
+      border: Border.all(color: accent.withValues(alpha: .38)),
+    ),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 11, color: accent),
+      const SizedBox(width: 4),
+      Text(label, style: TextStyle(color: accent, fontSize: 10, fontWeight: FontWeight.w700)),
+    ]),
   );
 }
 
