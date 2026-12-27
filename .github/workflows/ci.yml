@@ -105,6 +105,19 @@ jobs:
           echo "Legacy references in resolved Android plugins:"
           grep -RInE 'io\.flutter\.app|PluginRegistry\.Registrar|registerWith' "$PUB_CACHE/hosted/pub.dev" --include='*.java' --include='*.kt' --include='*.xml' 2>/dev/null | head -200 || true
 
+      - name: Install Android NDK with retry
+        run: |
+          for attempt in 1 2 3; do
+            echo "Installing Android NDK (attempt ${attempt}/3)"
+            if yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --install "ndk;28.2.13676358"; then
+              exit 0
+            fi
+            rm -rf "$ANDROID_HOME/ndk/28.2.13676358" "$ANDROID_HOME/.temp"/* || true
+            sleep 5
+          done
+          echo "NDK installation failed after 3 attempts"
+          exit 1
+
       - name: Build debug APK
         run: flutter build apk --debug -v
 
