@@ -248,12 +248,17 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                   SizedBox(width: double.infinity,
                     child: FilledButton.icon(
                       onPressed: () async {
-                        final uri = Uri.https('www.psacard.com', '/cert');
+                        final uri = Uri.https('www.psacard.com', '/cert/$cert');
                         await launchUrl(uri, mode: LaunchMode.externalApplication);
                       },
                       icon: const Icon(Icons.verified_outlined),
-                      label: const Text('Controleer certificaat bij PSA'),
+                      label: const Text('Bekijk certificaat bij PSA'),
                     )),
+                const SizedBox(height: 10),
+                const Text(
+                  'PSA toont de gegevens die bij dit certificaatnummer horen. Vergelijk kaart, set, kaartnummer en grade met de slab. Een overeenkomend nummer bewijst niet dat de fysieke slab echt is.',
+                  style: TextStyle(color: _psaMuted, fontSize: 12, height: 1.4),
+                ),
               ],
             ),
           ),
@@ -407,7 +412,7 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                             tooltip: 'Controleer certificaat bij PSA',
                             icon: const Icon(Icons.verified_outlined, color: _psaGold),
                             onPressed: () async {
-                              final uri = Uri.https('www.psacard.com', '/cert');
+                              final uri = Uri.https('www.psacard.com', '/cert/$cert');
                               await launchUrl(uri, mode: LaunchMode.externalApplication);
                             },
                           ),
