@@ -994,6 +994,7 @@ class _PortfolioPageState extends State<_PortfolioPage> {
             return (b['created_at'] ?? '').toString().compareTo((a['created_at'] ?? '').toString());
         }
       });
+      final filteredGames = filtered.map((c) => (c['game'] ?? '').toString()).where((g) => g.isNotEmpty).toSet().toList()..sort();
       final knownValue = filtered.fold<double>(0, (sum, card) {
         final price = card['price_eur'];
         final quantity = (card['quantity'] as num?)?.toInt() ?? 1;
@@ -1156,7 +1157,7 @@ class _PortfolioPageState extends State<_PortfolioPage> {
           const SizedBox(height: 8),
           if (games.isEmpty)
             const Text('Je collectie is nog leeg. Scan een kaart en voeg hem toe om je waardeoverzicht op te bouwen.', style: TextStyle(color: muted, height: 1.5))
-          else ...filtered.map((c) => (c['game'] ?? '').toString()).where((g) => g.isNotEmpty).toSet().toList()..sort().map((game) {
+          else ...filteredGames.map((game) {
             final rows = filtered.where((c) => (c['game'] ?? '').toString() == game).toList();
             final value = rows.fold<double>(0, (sum, c) => sum + ((c['price_eur'] as num?)?.toDouble() ?? 0) * ((c['quantity'] as num?)?.toInt() ?? 1));
             final count = rows.fold<int>(0, (sum, c) => sum + ((c['quantity'] as num?)?.toInt() ?? 1));
