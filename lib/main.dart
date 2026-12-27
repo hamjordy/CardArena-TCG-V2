@@ -16,6 +16,58 @@ const line = Color(0xFF344A68), blue = Color(0xFF2868FF), muted = Color(0xFF91A2
 const supabaseUrl = 'https://ksfndiwercwftogfeqlm.supabase.co';
 const supabasePublishableKey = 'sb_publishable_euJ--wLEXFc9VnNI3H_LLw_sJa6hiCg';
 
+Future<Map<String, dynamic>> _cardWithValoPrice(
+  ValoGatewayClient valo,
+  Map<String, dynamic> card,
+) async {
+  final rawId = card['card_id'] ?? card['valo_card_id'] ?? card['id'];
+  final id = rawId is num ? rawId.toInt() : int.tryParse(rawId?.toString() ?? '');
+  if (id == null || id <= 0) return card;
+  try {
+    final response = await valo.prices(id);
+    final data = response['data'] is Map
+        ? Map<String, dynamic>.from(response['data'] as Map)
+        : response;
+    final rawQuotes = data['prices'] ?? data['quotes'];
+    if (rawQuotes is! List) return card;
+    final quotes = rawQuotes.whereType<Map>()
+        .map((quote) => Map<String, dynamic>.from(quote))
+        .where((quote) => quote['status'] == 'available')
+        .where((quote) => quote['currency'] == 'EUR' || quote['amount_eur'] is num)
+        .where((quote) => quote['amount'] is num || quote['amount_eur'] is num)
+        .toList();
+    if (quotes.isEmpty) return card;
+    int score(Map<String, dynamic> quote) {
+      final source = quote['source']?.toString().toLowerCase();
+      final metric = quote['metric']?.toString().toLowerCase();
+      final sourceScore = source == 'cardmarket' ? 0 : 10;
+      final metricScore = switch (metric) {
+        'trend' => 0,
+        'avg_30d' => 1,
+        'market' => 2,
+        'low' => 3,
+        _ => 5,
+      };
+      return sourceScore + metricScore;
+    }
+    quotes.sort((a, b) => score(a).compareTo(score(b)));
+    final chosen = quotes.first;
+    final amount = chosen['currency'] == 'EUR'
+        ? chosen['amount']
+        : chosen['amount_eur'];
+    if (amount is! num) return card;
+    return {
+      ...card,
+      'price_eur': amount.toDouble(),
+      'price_source': chosen['source']?.toString(),
+      'price_metric': chosen['metric']?.toString(),
+      'price_observed_at': chosen['observed_at']?.toString(),
+    };
+  } catch (_) {
+    return card;
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabasePublishableKey);
@@ -197,28 +249,32 @@ class _CatalogHomeState extends State<_CatalogHome> {
   }
 
   Future<void> _addCatalogCard(Map<String, dynamic> item) async {
-    final rawId = item['card_id'] ?? item['id'];
+    final pricedItem = await _cardWithValoPrice(_valo, item);
+    final rawId = pricedItem['card_id'] ?? pricedItem['id'];
     final id = rawId?.toString();
     if (id == null || id.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Deze cataloguskaart heeft geen geldig Valo-kaart-ID.')));
       return;
     }
-    final rawImage = item['image_url'] ?? item['image'] ?? item['image_small'];
+    final rawImage = pricedItem['image_url'] ?? pricedItem['image'] ?? pricedItem['image_small'];
     final imageUrl = rawImage is String && rawImage.startsWith('http') ? rawImage : null;
-    final rawSet = item['edition'] ?? item['set'] ?? item['set_name'];
+    final rawSet = pricedItem['edition'] ?? pricedItem['set'] ?? pricedItem['set_name'];
     final setName = rawSet is Map ? (rawSet['name'] ?? rawSet['title'])?.toString() : rawSet?.toString();
-    final rawNumber = item['number'] ?? item['card_number'] ?? item['collector_number'];
+    final rawNumber = pricedItem['number'] ?? pricedItem['card_number'] ?? pricedItem['collector_number'];
     try {
       await _collection.addCard(
         valoCardId: id,
         game: game,
-        name: (item['name'] ?? item['title'] ?? 'Onbekende kaart').toString(),
+        name: (pricedItem['name'] ?? pricedItem['title'] ?? 'Onbekende kaart').toString(),
         setName: setName,
         cardNumber: rawNumber?.toString(),
-        language: (item['language'] ?? '').toString().isEmpty ? null : item['language'].toString(),
-        variant: (item['variant'] ?? item['finish'] ?? '').toString().isEmpty ? null : (item['variant'] ?? item['finish']).toString(),
+        language: (pricedItem['language'] ?? '').toString().isEmpty ? null : pricedItem['language'].toString(),
+        variant: (pricedItem['variant'] ?? pricedItem['finish'] ?? '').toString().isEmpty ? null : (pricedItem['variant'] ?? pricedItem['finish']).toString(),
         imageUrl: imageUrl,
-        cardData: item,
+        priceEur: (pricedItem['price_eur'] as num?)?.toDouble(),
+        priceSource: pricedItem['price_source']?.toString(),
+        priceObservedAt: pricedItem['price_observed_at']?.toString(),
+        cardData: pricedItem,
       );
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kaart toegevoegd aan je collectie.')));
     } catch (error) {
@@ -307,6 +363,11 @@ class _CatalogHomeState extends State<_CatalogHome> {
             leading: imageUrl == null ? const Icon(Icons.style, color: gold) : Image.network(imageUrl, width: 48, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.style, color: gold)),
             title: Text((item['name'] ?? item['title'] ?? 'Onbekende kaart').toString()),
             subtitle: Text([if (setName != null && setName.isNotEmpty) setName, if (number != null) '#${number}'].join(' · '), style: const TextStyle(color: muted)),
+            onTap: () async {
+              final priced = await _cardWithValoPrice(_valo, item);
+              if (!mounted) return;
+              await CardDetailView.show(context, priced, game: game);
+            },
             trailing: IconButton(onPressed: () => _addCatalogCard(item), icon: const Icon(Icons.add_circle_outline, color: gold), tooltip: 'Toevoegen aan collectie'),
           ));
         }),
@@ -469,6 +530,16 @@ class _ScannerPageState extends State<_ScannerPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _openCandidateDetails(Map<String, dynamic> candidate) async {
+    final rawCard = candidate['card'];
+    final card = rawCard is Map
+        ? Map<String, dynamic>.from(rawCard)
+        : Map<String, dynamic>.from(candidate);
+    final priced = await _cardWithValoPrice(_valo, card);
+    if (!mounted) return;
+    await CardDetailView.show(context, priced, game: _games[_game] ?? _game);
   }
 
   Future<void> _loadPrices(Map<String, dynamic> candidate) async {
@@ -760,7 +831,7 @@ class _ScannerPageState extends State<_ScannerPage> {
             candidate: candidate,
             title: _cardText(candidate, 'name_en') == '—' ? _cardText(candidate, 'name') : _cardText(candidate, 'name_en'),
             onConfirm: _loadingPrices ? null : () => _loadPrices(candidate),
-            onTap: () => CardDetailView.show(context, candidate['card'] is Map ? Map<String, dynamic>.from(candidate['card'] as Map) : candidate, game: _games[_game] ?? _game),
+            onTap: () => _openCandidateDetails(candidate),
           ),
         if (_candidates.isEmpty && status == 'no_match')
           const Padding(padding: EdgeInsets.only(top: 12), child: Text('Probeer een foto met minder schittering en de volledige kaart in beeld.', style: TextStyle(color: muted))),
@@ -1010,9 +1081,11 @@ class _PortfolioPageState extends State<_PortfolioPage> {
   }
 
   Future<void> _showCardDetails(Map<String, dynamic> card) async {
+    final priced = await _cardWithValoPrice(ValoGatewayClient(), card);
+    if (!mounted) return;
     await CardDetailView.show(
       context,
-      card,
+      priced,
       game: _gameLabel((card['game'] ?? '').toString()),
       actions: [
         OutlinedButton(
