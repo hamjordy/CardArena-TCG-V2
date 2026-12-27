@@ -519,7 +519,7 @@ class _CatalogHomeState extends State<_CatalogHome> {
         ])),
     ])),
   )]);
-
+  }
 }
 
 class _Pill extends StatelessWidget {
