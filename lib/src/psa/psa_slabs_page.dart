@@ -67,6 +67,16 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
   }
 
   Future<void> _addSlab() async {
+    List<Map<String, dynamic>> collectionCards;
+    try {
+      collectionCards = await _repository.getCollectionCards();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Collectiekaarten laden mislukt: $error')),
+      );
+      return;
+    }
+    String? linkedCollectionCardId;
     final name = TextEditingController();
     final cert = TextEditingController(text: _detectedCert ?? '');
     final set = TextEditingController();
@@ -107,6 +117,28 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                     onChanged: (value) => refreshDialog(() => grade = value ?? grade),
                   ),
                   const SizedBox(height: 12),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String?>(
+                    value: linkedCollectionCardId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Koppel aan kaart in je collectie (optioneel)'),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('Niet gekoppeld')),
+                      ...collectionCards.map((card) => DropdownMenuItem<String?>(
+                        value: card['id'].toString(),
+                        child: Text(
+                          [
+                            card['name']?.toString() ?? 'Onbekende kaart',
+                            card['game']?.toString() ?? '',
+                            if ((card['set_name'] ?? '').toString().isNotEmpty) card['set_name'].toString(),
+                          ].where((part) => part.isNotEmpty).join(' · '),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      )),
+                    ],
+                    onChanged: (value) => refreshDialog(() => linkedCollectionCardId = value),
+                  ),
+                  const SizedBox(height: 12),
                   TextFormField(controller: cert, decoration: const InputDecoration(labelText: 'PSA-certificaatnummer')),
                   const SizedBox(height: 12),
                   TextFormField(controller: set, decoration: const InputDecoration(labelText: 'Set / editie')),
@@ -136,7 +168,7 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
     setState(() => _saving = true);
     try {
       await _repository.addSlab(cardName: name.text, game: game, grade: grade, certNumber: cert.text,
-        setName: set.text, cardNumber: number.text, language: language.text, yearLabel: year.text, slabPhotoPath: _scanPhoto?.path, recognitionData: {'ocr_text': _recognizedText, 'ocr_used': _recognizedText.isNotEmpty});
+        setName: set.text, cardNumber: number.text, language: language.text, yearLabel: year.text, slabPhotoPath: _scanPhoto?.path, collectionCardId: linkedCollectionCardId, recognitionData: {'ocr_text': _recognizedText, 'ocr_used': _recognizedText.isNotEmpty});
       if (!mounted) return;
       setState(() { _slabs = _repository.getSlabs(); _saving = false; });
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PSA-slab opgeslagen in je PSA-binder.')));
@@ -267,6 +299,7 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                         slab['game']?.toString() ?? '',
                         if ((slab['set_name'] ?? '').toString().isNotEmpty) slab['set_name'].toString(),
                         if ((slab['cert_number'] ?? '').toString().isNotEmpty) 'Cert. ' + slab['cert_number'].toString(),
+                        if ((slab['collection_card_id'] ?? '').toString().isNotEmpty) 'Gekoppeld aan collectie',
                       ].join(' · '), style: const TextStyle(color: _psaMuted, fontSize: 11)),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         if ((slab['cert_number'] ?? '').toString().trim().isNotEmpty)
