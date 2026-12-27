@@ -2243,6 +2243,14 @@ class _WishlistPageState extends State<_WishlistPage> {
         final nameB = (b['name'] ?? '').toString().toLowerCase();
         final priceA = (a['target_price_eur'] as num?)?.toDouble();
         final priceB = (b['target_price_eur'] as num?)?.toDouble();
+        final dataA = a['card_data'];
+        final dataB = b['card_data'];
+        final cachedA = dataA is Map ? dataA['price_eur'] : null;
+        final cachedB = dataB is Map ? dataB['price_eur'] : null;
+        final marketA = _liveWishlistPrices[a['id'].toString()] ??
+            (cachedA is num ? cachedA.toDouble() : null);
+        final marketB = _liveWishlistPrices[b['id'].toString()] ??
+            (cachedB is num ? cachedB.toDouble() : null);
         switch (_sortOrder) {
           case 'Doelprijs laag-hoog':
             if (priceA == null) return priceB == null ? nameA.compareTo(nameB) : 1;
@@ -2252,6 +2260,14 @@ class _WishlistPageState extends State<_WishlistPage> {
             if (priceA == null) return priceB == null ? nameA.compareTo(nameB) : 1;
             if (priceB == null) return -1;
             return priceB.compareTo(priceA);
+          case 'Marktprijs hoog-laag':
+            if (marketA == null) return marketB == null ? nameA.compareTo(nameB) : 1;
+            if (marketB == null) return -1;
+            return marketB.compareTo(marketA);
+          case 'Marktprijs laag-hoog':
+            if (marketA == null) return marketB == null ? nameA.compareTo(nameB) : 1;
+            if (marketB == null) return -1;
+            return marketA.compareTo(marketB);
           default:
             return nameA.compareTo(nameB);
         }
@@ -2301,7 +2317,13 @@ class _WishlistPageState extends State<_WishlistPage> {
           DropdownButtonFormField<String>(
             value: _sortOrder,
             decoration: const InputDecoration(labelText: 'Sorteren op', isDense: true),
-            items: const ['Naam A-Z', 'Doelprijs laag-hoog', 'Doelprijs hoog-laag']
+            items: const [
+              'Naam A-Z',
+              'Doelprijs laag-hoog',
+              'Doelprijs hoog-laag',
+              'Marktprijs hoog-laag',
+              'Marktprijs laag-hoog',
+            ]
                 .map((order) => DropdownMenuItem(value: order, child: Text(order)))
                 .toList(),
             onChanged: (value) => setState(() => _sortOrder = value ?? 'Naam A-Z'),
