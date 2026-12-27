@@ -1534,6 +1534,8 @@ class _WishlistPage extends StatefulWidget {
 }
 
 class _WishlistPageState extends State<_WishlistPage> {
+  String _searchQuery = '';
+  String _gameFilter = 'Alle';
   late Future<List<Map<String, dynamic>>> _wishlist;
   String _euro(double value) => NumberFormat.currency(locale: 'nl_NL', symbol: '€').format(value);
   final _repository = CollectionRepository();
@@ -1619,6 +1621,17 @@ class _WishlistPageState extends State<_WishlistPage> {
         OutlinedButton.icon(onPressed: _refresh, icon: const Icon(Icons.refresh), label: const Text('Opnieuw proberen')),
       ]));
       final cards = snapshot.data ?? const <Map<String, dynamic>>[];
+      final games = cards.map((card) => (card['game'] ?? '').toString())
+          .where((game) => game.trim().isNotEmpty).toSet().toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      final query = _searchQuery.trim().toLowerCase();
+      final visibleCards = cards.where((card) {
+        final game = (card['game'] ?? '').toString();
+        final searchable = [card['name'], card['set_name'], card['card_number'], game]
+            .where((value) => value != null).join(' ').toLowerCase();
+        return (_gameFilter == 'Alle' || game == _gameFilter) &&
+            (query.isEmpty || searchable.contains(query));
+      }).toList();
       return RefreshIndicator(
         onRefresh: _refresh,
         child: ListView(padding: const EdgeInsets.all(20), children: [
@@ -1627,9 +1640,29 @@ class _WishlistPageState extends State<_WishlistPage> {
           const Text('Wishlist', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
           Text('${cards.length} gezochte kaarten', style: const TextStyle(color: muted)),
+          const SizedBox(height: 14),
+          TextField(
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search),
+              hintText: 'Zoek op kaart, set of kaartnummer',
+              isDense: true,
+            ),
+            onChanged: (value) => setState(() => _searchQuery = value),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            value: games.contains(_gameFilter) || _gameFilter == 'Alle' ? _gameFilter : 'Alle',
+            decoration: const InputDecoration(labelText: 'Filter op TCG', isDense: true),
+            items: ['Alle', ...games].map((game) => DropdownMenuItem(
+              value: game,
+              child: Text(game == 'Alle' ? 'Alle TCG’s' : game),
+            )).toList(),
+            onChanged: (value) => setState(() => _gameFilter = value ?? 'Alle'),
+          ),
           const SizedBox(height: 16),
           if (cards.isEmpty) const Text('Je wishlist is nog leeg. Scan een kaart en voeg hem toe via de scanner.', style: TextStyle(color: muted, height: 1.5))
-          else ...cards.map((card) => Container(
+          else if (visibleCards.isEmpty) const Text('Geen wishlistkaarten gevonden met deze zoekopdracht of filter.', style: TextStyle(color: muted, height: 1.5))
+          else ...visibleCards.map((card) => Container(
             margin: const EdgeInsets.only(bottom: 10),
             decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: line)),
             child: ListTile(
