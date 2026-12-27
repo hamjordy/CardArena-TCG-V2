@@ -145,6 +145,29 @@ class ValoGatewayClient {
     });
   }
 
+  Future<Map<String, dynamic>> searchCards({
+    required String game,
+    required String query,
+    String? language,
+    int pageSize = 50,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.length < 2) {
+      throw const ValoGatewayException('Typ minimaal 2 tekens om kaarten te zoeken.');
+    }
+    final params = <String, String>{
+      'game': game,
+      'q': trimmed,
+      'page_size': pageSize.clamp(1, 100).toString(),
+    };
+    if (language != null && language.isNotEmpty) params['language'] = language;
+    final response = await _http.get(
+      Uri.parse('$_baseUrl/cards/search').replace(queryParameters: params),
+      headers: _headers,
+    ).timeout(const Duration(seconds: 35));
+    return _decode(response);
+  }
+
   Future<Map<String, dynamic>> prices(int cardId) async {
     if (cardId <= 0) throw const ValoGatewayException('Ongeldig kaartnummer.');
     final response = await _http.get(
