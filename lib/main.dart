@@ -10,6 +10,7 @@ import 'services/valo_gateway_client.dart';
 import 'services/collection_repository.dart';
 import 'src/binders/binder_widgets.dart';
 import 'widgets/card_detail_view.dart';
+import 'src/psa/psa_slabs_page.dart';
 
 const bg = Color(0xFF080D17), panel = Color(0xFF111C30), panel2 = Color(0xFF17243A);
 const line = Color(0xFF344A68), blue = Color(0xFF2868FF), muted = Color(0xFF91A2B8), gold = Color(0xFFE2C36C);
@@ -188,7 +189,7 @@ class CollectorShell extends StatefulWidget {
 }
 class _CollectorShellState extends State<CollectorShell> {
   int index = 0;
-  static const pages = [_CatalogHome(), _ScannerPage(), BindersPage(), _PortfolioPage(), _WishlistPage()];
+  static const pages = [_CatalogHome(), _ScannerPage(), BindersPage(), PsaSlabsPage(), _PortfolioPage(), _WishlistPage()];
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(child: IndexedStack(index: index, children: pages)),
@@ -197,6 +198,7 @@ class _CollectorShellState extends State<CollectorShell> {
         NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
         NavigationDestination(icon: Icon(Icons.center_focus_weak), selectedIcon: Icon(Icons.center_focus_strong), label: 'Scannen'),
         NavigationDestination(icon: Icon(Icons.auto_stories_outlined), selectedIcon: Icon(Icons.auto_stories), label: 'Binders'),
+        NavigationDestination(icon: Icon(Icons.workspace_premium_outlined), selectedIcon: Icon(Icons.workspace_premium), label: 'PSA'),
         NavigationDestination(icon: Icon(Icons.query_stats_outlined), selectedIcon: Icon(Icons.query_stats), label: 'Waarde'),
         NavigationDestination(icon: Icon(Icons.favorite_border), selectedIcon: Icon(Icons.favorite), label: 'Wishlist'),
       ]),
