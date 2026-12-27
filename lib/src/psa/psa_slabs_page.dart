@@ -135,7 +135,7 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
     setState(() => _saving = true);
     try {
       await _repository.addSlab(cardName: name.text, game: game, grade: grade, certNumber: cert.text,
-        setName: set.text, cardNumber: number.text, language: language.text, yearLabel: year.text);
+        setName: set.text, cardNumber: number.text, language: language.text, yearLabel: year.text, recognitionData: {'ocr_text': _recognizedText, 'ocr_used': _recognizedText.isNotEmpty});
       if (!mounted) return;
       setState(() { _slabs = _repository.getSlabs(); _saving = false; });
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PSA-slab opgeslagen in je PSA-binder.')));
