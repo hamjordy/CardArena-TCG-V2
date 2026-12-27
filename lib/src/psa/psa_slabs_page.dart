@@ -1,0 +1,222 @@
+import 'package:flutter/material.dart';
+import '../../services/psa_slab_repository.dart';
+
+const _psaBg = Color(0xFF080D17);
+const _psaPanel = Color(0xFF111C30);
+const _psaLine = Color(0xFF344A68);
+const _psaMuted = Color(0xFF91A2B8);
+const _psaGold = Color(0xFFE2C36C);
+
+class PsaSlabsPage extends StatefulWidget {
+  const PsaSlabsPage({super.key});
+  @override
+  State<PsaSlabsPage> createState() => _PsaSlabsPageState();
+}
+
+class _PsaSlabsPageState extends State<PsaSlabsPage> {
+  final _repository = PsaSlabRepository();
+  late Future<List<Map<String, dynamic>>> _slabs;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _slabs = _repository.getSlabs();
+  }
+
+  Future<void> _reload() async {
+    final next = _repository.getSlabs();
+    setState(() => _slabs = next);
+    await next;
+  }
+
+  Future<void> _addSlab() async {
+    final name = TextEditingController();
+    final cert = TextEditingController();
+    final set = TextEditingController();
+    final number = TextEditingController();
+    final language = TextEditingController(text: 'English');
+    final year = TextEditingController();
+    const games = ['Pokémon', 'One Piece', 'Lorcana', 'Yu-Gi-Oh!', 'Magic: The Gathering'];
+    const grades = [10.0, 9.5, 9.0, 8.5, 8.0, 7.5, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0];
+    String game = games.first;
+    double grade = 10;
+    final formKey = GlobalKey<FormState>();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, refreshDialog) => AlertDialog(
+          backgroundColor: _psaPanel,
+          title: const Text('PSA-slab toevoegen'),
+          content: SizedBox(
+            width: 440,
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Kaartnaam *'),
+                    validator: (value) => value == null || value.trim().isEmpty ? 'Vul de kaartnaam in.' : null),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: game, decoration: const InputDecoration(labelText: 'TCG'),
+                    items: games.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+                    onChanged: (value) => refreshDialog(() => game = value ?? game),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<double>(
+                    value: grade, decoration: const InputDecoration(labelText: 'PSA-grade'),
+                    items: grades.map((value) => DropdownMenuItem(value: value,
+                      child: Text(value == value.roundToDouble() ? value.toInt().toString() : value.toString()))).toList(),
+                    onChanged: (value) => refreshDialog(() => grade = value ?? grade),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(controller: cert, decoration: const InputDecoration(labelText: 'PSA-certificaatnummer')),
+                  const SizedBox(height: 12),
+                  TextFormField(controller: set, decoration: const InputDecoration(labelText: 'Set / editie')),
+                  const SizedBox(height: 12),
+                  TextFormField(controller: number, decoration: const InputDecoration(labelText: 'Kaartnummer')),
+                  const SizedBox(height: 12),
+                  TextFormField(controller: language, decoration: const InputDecoration(labelText: 'Taal')),
+                  const SizedBox(height: 12),
+                  TextFormField(controller: year, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Jaar (optioneel)')),
+                ]),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Annuleren')),
+            FilledButton(onPressed: () {
+              if (formKey.currentState?.validate() ?? false) Navigator.pop(dialogContext, true);
+            }, child: const Text('Opslaan in PSA-binder')),
+          ],
+        ),
+      ),
+    );
+    if (accepted != true || !mounted) {
+      name.dispose(); cert.dispose(); set.dispose(); number.dispose(); language.dispose(); year.dispose();
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await _repository.addSlab(cardName: name.text, game: game, grade: grade, certNumber: cert.text,
+        setName: set.text, cardNumber: number.text, language: language.text, yearLabel: year.text);
+      if (!mounted) return;
+      setState(() { _slabs = _repository.getSlabs(); _saving = false; });
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PSA-slab opgeslagen in je PSA-binder.')));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Opslaan mislukt: ' + error.toString())));
+    } finally {
+      name.dispose(); cert.dispose(); set.dispose(); number.dispose(); language.dispose(); year.dispose();
+    }
+  }
+
+  Future<void> _deleteSlab(Map<String, dynamic> slab) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: _psaPanel,
+        title: const Text('PSA-slab verwijderen?'),
+        content: Text('Weet je zeker dat je ' + (slab['card_name']?.toString() ?? 'deze kaart') + ' uit je PSA-binder wilt verwijderen?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuleren')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Verwijderen')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await _repository.deleteSlab(slab['id'].toString());
+    if (mounted) await _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+    color: _psaBg,
+    child: FutureBuilder<List<Map<String, dynamic>>>(
+      future: _slabs,
+      builder: (context, snapshot) {
+        final slabs = snapshot.data ?? const <Map<String, dynamic>>[];
+        return RefreshIndicator(
+          onRefresh: _reload,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+            children: [
+              Row(children: [
+                const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('GRADED COLLECTION', style: TextStyle(color: _psaGold, fontSize: 11, letterSpacing: 1.5, fontWeight: FontWeight.w800)),
+                  SizedBox(height: 5),
+                  Text('Mijn PSA-binder', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w900)),
+                ])),
+                FilledButton.icon(onPressed: _saving ? null : _addSlab,
+                  icon: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add),
+                  label: const Text('Toevoegen')),
+              ]),
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: _psaPanel, borderRadius: BorderRadius.circular(18), border: Border.all(color: _psaLine)),
+                child: Row(children: [
+                  const Icon(Icons.workspace_premium, color: _psaGold, size: 34),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('PSA graded collectie', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    Text(slabs.length.toString() + ' slabs opgeslagen', style: const TextStyle(color: _psaMuted, fontSize: 12)),
+                  ])),
+                ]),
+              ),
+              const SizedBox(height: 16),
+              if (snapshot.connectionState == ConnectionState.waiting)
+                const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
+              else if (snapshot.hasError)
+                Text('PSA-binder laden mislukt: ' + snapshot.error.toString())
+              else if (slabs.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(26),
+                  decoration: BoxDecoration(color: _psaPanel, borderRadius: BorderRadius.circular(18), border: Border.all(color: _psaLine)),
+                  child: const Column(children: [
+                    Icon(Icons.workspace_premium, color: _psaGold, size: 54),
+                    SizedBox(height: 12),
+                    Text('Je PSA-binder is nog leeg', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    SizedBox(height: 7),
+                    Text('Bewaar je PSA-kaarten apart van je raw collectie. De PSA-scanfunctie wordt als volgende stap toegevoegd.',
+                      textAlign: TextAlign.center, style: TextStyle(color: _psaMuted, height: 1.45)),
+                  ]),
+                )
+              else
+                ...slabs.map((slab) => Padding(
+                  padding: const EdgeInsets.only(bottom: 11),
+                  child: Container(
+                    decoration: BoxDecoration(color: _psaPanel, borderRadius: BorderRadius.circular(16), border: Border.all(color: _psaLine)),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
+                      leading: Container(width: 52, height: 68,
+                        decoration: BoxDecoration(color: const Color(0xFF182944), borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: _psaGold.withValues(alpha: .7))),
+                        child: const Icon(Icons.workspace_premium, color: _psaGold, size: 28)),
+                      title: Text(slab['card_name']?.toString() ?? 'PSA-kaart', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: Text([
+                        slab['game']?.toString() ?? '',
+                        if ((slab['set_name'] ?? '').toString().isNotEmpty) slab['set_name'].toString(),
+                        if ((slab['cert_number'] ?? '').toString().isNotEmpty) 'Cert. ' + slab['cert_number'].toString(),
+                      ].join(' · '), style: const TextStyle(color: _psaMuted, fontSize: 11)),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          decoration: BoxDecoration(color: _psaGold.withValues(alpha: .14), borderRadius: BorderRadius.circular(10)),
+                          child: Text('PSA ' + slab['grade'].toString(), style: const TextStyle(color: _psaGold, fontWeight: FontWeight.w900))),
+                        PopupMenuButton<String>(
+                          onSelected: (value) { if (value == 'delete') _deleteSlab(slab); },
+                          itemBuilder: (context) => const [PopupMenuItem(value: 'delete', child: Text('Verwijderen'))],
+                        ),
+                      ]),
+                    ),
+                  ),
+                )),
+            ],
+          ),
+        );
+      },
+    ),
+  );
+}
