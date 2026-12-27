@@ -48,6 +48,24 @@ class CardDetailView {
                     const Text('MARKTWAARDE', style: TextStyle(color: _detailMuted, fontSize: 10, letterSpacing: 1.6, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 5),
                     Text(priceLabel ?? (price == null ? 'Nog geen prijs beschikbaar' : euro.format(price)), textAlign: TextAlign.center, style: const TextStyle(color: _detailGold, fontSize: 27, fontWeight: FontWeight.w900)),
+                    if (card['target_price_eur'] is num) ...[
+                      const SizedBox(height: 8),
+                      Text('Jouw doelprijs: ${euro.format((card['target_price_eur'] as num).toDouble())}', style: const TextStyle(color: _detailMuted, fontSize: 12)),
+                      if (price != null)
+                        Text(
+                          price <= (card['target_price_eur'] as num).toDouble()
+                              ? 'Onder je doelprijs — mooi moment om te kijken!'
+                              : 'Nog ${euro.format(price - (card['target_price_eur'] as num).toDouble())} boven je doelprijs',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: price <= (card['target_price_eur'] as num).toDouble()
+                                ? const Color(0xFF72D6A0)
+                                : _detailMuted,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
+                        ),
+                    ],
                     if (price != null && quantity != null) ...[
                       const SizedBox(height: 4),
                       Text('Totale waarde (${quantity}x): ${euro.format(price * quantity)}', style: const TextStyle(color: _detailMuted, fontSize: 11)),
