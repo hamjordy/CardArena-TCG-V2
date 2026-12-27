@@ -1197,13 +1197,34 @@ class _PortfolioPageState extends State<_PortfolioPage> {
             unavailable++;
             continue;
           }
+          final rawData = card['card_data'];
+          final previousData = rawData is Map
+              ? Map<String, dynamic>.from(rawData)
+              : <String, dynamic>{};
+          final oldRawPrice = card['price_eur'] ?? previousData['price_eur'];
+          final oldPrice = oldRawPrice is num ? oldRawPrice.toDouble() : null;
+          final history = previousData['price_history'] is List
+              ? List<dynamic>.from(previousData['price_history'] as List)
+              : <dynamic>[];
+          if (oldPrice != null && (oldPrice - price.toDouble()).abs() >= 0.0001) {
+            history.add({
+              'price_eur': oldPrice,
+              'recorded_at': DateTime.now().toUtc().toIso8601String(),
+            });
+          }
+          final updatedCardData = <String, dynamic>{
+            ...priced,
+            'price_history': history.length > 30
+                ? history.sublist(history.length - 30)
+                : history,
+          };
           await repository.updateCollectionPriceData(
             card['id'].toString(),
             priceEur: price.toDouble(),
             priceSource: priced['price_source']?.toString(),
             priceMetric: priced['price_metric']?.toString(),
             priceObservedAt: priced['price_observed_at']?.toString(),
-            cardData: priced,
+            cardData: updatedCardData,
           );
           updated++;
         } catch (_) {
@@ -1894,6 +1915,56 @@ class _PortfolioPageState extends State<_PortfolioPage> {
                   style: TextStyle(color: muted, fontSize: 10, height: 1.4)),
             ]),
           ),
+          const SizedBox(height: 18),
+          const Text('Prijsveranderingen', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Builder(builder: (context) {
+            final movements = filtered.where((card) {
+              final data = card['card_data'];
+              return data is Map && data['price_history'] is List &&
+                  (data['price_history'] as List).isNotEmpty;
+            }).map((card) {
+              final data = Map<String, dynamic>.from(card['card_data'] as Map);
+              final history = List<dynamic>.from(data['price_history'] as List);
+              final previous = history.last;
+              final oldValue = previous is Map ? previous['price_eur'] : null;
+              final current = card['price_eur'];
+              if (oldValue is! num || current is! num) return null;
+              final difference = current.toDouble() - oldValue.toDouble();
+              return <String, dynamic>{
+                'name': (card['name'] ?? card['card_name'] ?? 'Onbekende kaart').toString(),
+                'old': oldValue.toDouble(),
+                'current': current.toDouble(),
+                'difference': difference,
+              };
+            }).whereType<Map<String, dynamic>>().toList()
+              ..sort((a, b) => (b['difference'] as double).abs()
+                  .compareTo((a['difference'] as double).abs()));
+            if (movements.isEmpty) {
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: line)),
+                child: const Text('Nog geen prijsveranderingen geregistreerd. Na een volgende prijscontrole worden verschillen hier bijgehouden.', style: TextStyle(color: muted, height: 1.4)),
+              );
+            }
+            return Column(children: movements.take(10).map((movement) {
+              final difference = movement['difference'] as double;
+              final up = difference > 0;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(13), border: Border.all(color: line)),
+                child: Row(children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(movement['name'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text('${_euro(movement['old'] as double)} → ${_euro(movement['current'] as double)}', style: const TextStyle(color: muted, fontSize: 11)),
+                  ])),
+                  Text('${up ? '+' : ''}${_euro(difference)}', style: TextStyle(color: up ? Colors.greenAccent : Colors.redAccent, fontWeight: FontWeight.w800)),
+                ]),
+              );
+            }).toList());
+          }),
           const SizedBox(height: 18),
           const Text('Collectie-analytics', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
