@@ -713,39 +713,69 @@ class _PortfolioPageState extends State<_PortfolioPage> {
   String _euro(double value) => NumberFormat.currency(locale: 'nl_NL', symbol: '€').format(value);
   Future<void> _editCollectionCard(Map<String, dynamic> card) async {
     final quantityController = TextEditingController(text: ((card['quantity'] as num?)?.toInt() ?? 1).toString());
+    final languageController = TextEditingController(text: (card['language'] ?? '').toString());
+    final variantController = TextEditingController(text: (card['variant'] ?? '').toString());
+    final setController = TextEditingController(text: (card['set_name'] ?? '').toString());
+    final numberController = TextEditingController(text: (card['card_number'] ?? '').toString());
     const conditions = ['Near Mint', 'Lightly Played', 'Moderately Played', 'Heavily Played', 'Damaged'];
     var condition = conditions.contains(card['condition']) ? card['condition'].toString() : 'Near Mint';
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, setDialogState) => AlertDialog(
-        title: const Text('Kaartgegevens wijzigen'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
+        title: const Text('Kaart / uitvoering wijzigen'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: quantityController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Aantal', hintText: 'Minimaal 1')),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             value: condition,
             decoration: const InputDecoration(labelText: 'Conditie'),
             items: conditions.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
             onChanged: (value) { if (value != null) setDialogState(() => condition = value); },
           ),
-        ]),
+          const SizedBox(height: 10),
+          TextField(controller: languageController, decoration: const InputDecoration(labelText: 'Taal', hintText: 'Bijv. English, Japanese')),
+          const SizedBox(height: 10),
+          TextField(controller: variantController, decoration: const InputDecoration(labelText: 'Uitvoering / afwerking', hintText: 'Bijv. Holo, Reverse Holo, First Edition')),
+          const SizedBox(height: 10),
+          TextField(controller: setController, decoration: const InputDecoration(labelText: 'Set')),
+          const SizedBox(height: 10),
+          TextField(controller: numberController, decoration: const InputDecoration(labelText: 'Kaartnummer')),
+        ])),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Annuleren')),
           FilledButton(onPressed: () {
             final quantity = int.tryParse(quantityController.text.trim());
             if (quantity == null || quantity < 1) return;
-            Navigator.pop(dialogContext, {'quantity': quantity, 'condition': condition});
+            Navigator.pop(dialogContext, {
+              'quantity': quantity,
+              'condition': condition,
+              'language': languageController.text.trim(),
+              'variant': variantController.text.trim(),
+              'set_name': setController.text.trim(),
+              'card_number': numberController.text.trim(),
+            });
           }, child: const Text('Opslaan')),
         ],
       )),
     );
     quantityController.dispose();
+    languageController.dispose();
+    variantController.dispose();
+    setController.dispose();
+    numberController.dispose();
     if (result == null || !mounted) return;
     try {
-      await CollectionRepository().updateCollectionCard(card['id'].toString(),
-        quantity: result['quantity'] as int, condition: result['condition'] as String);
+      await CollectionRepository().updateCollectionCard(
+        cardId: card['id'].toString(),
+        quantity: result['quantity'] as int,
+        condition: result['condition'] as String,
+        language: (result['language'] as String).isEmpty ? null : result['language'] as String,
+        variant: (result['variant'] as String).isEmpty ? null : result['variant'] as String,
+        setName: (result['set_name'] as String).isEmpty ? null : result['set_name'] as String,
+        cardNumber: (result['card_number'] as String).isEmpty ? null : result['card_number'] as String,
+      );
       await _refresh();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kaartgegevens bijgewerkt.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kaartuitvoering bijgewerkt.')));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Wijzigen mislukt: $error')));
     }
