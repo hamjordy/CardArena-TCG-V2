@@ -317,6 +317,35 @@ class _CatalogHomeState extends State<_CatalogHome> {
     }
   }
 
+  Future<void> _addCatalogCardToWishlist(Map<String, dynamic> item) async {
+    final rawId = item['card_id'] ?? item['id'];
+    final id = rawId?.toString();
+    if (id == null || id.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Deze cataloguskaart heeft geen geldig Valo-kaart-ID.')));
+      return;
+    }
+    final rawImage = item['image_url'] ?? item['image'] ?? item['image_small'];
+    final imageUrl = rawImage is String && rawImage.startsWith('http') ? rawImage : null;
+    final rawSet = item['edition'] ?? item['set'] ?? item['set_name'];
+    final setName = rawSet is Map ? (rawSet['name'] ?? rawSet['title'])?.toString() : rawSet?.toString();
+    final rawNumber = item['number'] ?? item['card_number'] ?? item['collector_number'];
+    try {
+      await _collection.addToWishlist(
+        valoCardId: id,
+        game: game,
+        name: (item['name'] ?? item['title'] ?? 'Onbekende kaart').toString(),
+        setName: setName,
+        cardNumber: rawNumber?.toString(),
+        language: (item['language'] ?? '').toString().isEmpty ? null : item['language'].toString(),
+        imageUrl: imageUrl,
+        cardData: item,
+      );
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kaart toegevoegd aan je wishlist.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Toevoegen aan wishlist mislukt: $error')));
+    }
+  }
+
   Future<void> _addCatalogCard(Map<String, dynamic> item) async {
     final pricedItem = await _cardWithValoPrice(_valo, item);
     final rawId = pricedItem['card_id'] ?? pricedItem['id'];
@@ -470,7 +499,18 @@ class _CatalogHomeState extends State<_CatalogHome> {
               if (!mounted) return;
               await CardDetailView.show(context, priced, game: game);
             },
-            trailing: IconButton(onPressed: () => _addCatalogCard(item), icon: const Icon(Icons.add_circle_outline, color: gold), tooltip: 'Toevoegen aan collectie'),
+            trailing: Wrap(mainAxisSize: MainAxisSize.min, spacing: 2, children: [
+              IconButton(
+                onPressed: () => _addCatalogCardToWishlist(item),
+                icon: const Icon(Icons.favorite_border, color: gold),
+                tooltip: 'Toevoegen aan wishlist',
+              ),
+              IconButton(
+                onPressed: () => _addCatalogCard(item),
+                icon: const Icon(Icons.add_circle_outline, color: gold),
+                tooltip: 'Toevoegen aan collectie',
+              ),
+            ]),
           ));
         }),
         if (_nextCursor != null) Padding(
