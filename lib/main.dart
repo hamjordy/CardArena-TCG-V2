@@ -1116,6 +1116,7 @@ class _PortfolioPageState extends State<_PortfolioPage> {
   String _conditionFilter = 'Alle';
   String _searchQuery = '';
   String _sortOrder = 'recent';
+  bool _priceRefreshBusy = false;
 
   @override
   void initState() {
@@ -1127,6 +1128,48 @@ class _PortfolioPageState extends State<_PortfolioPage> {
     final future = CollectionRepository().getCards();
     setState(() => _cardsFuture = future);
     await future;
+  }
+
+  Future<void> _refreshCollectionPrices(List<Map<String, dynamic>> cards) async {
+    if (_priceRefreshBusy || cards.isEmpty) return;
+    setState(() => _priceRefreshBusy = true);
+    var updated = 0;
+    var unavailable = 0;
+    final repository = CollectionRepository();
+    final valo = ValoGatewayClient();
+    try {
+      for (final card in cards) {
+        try {
+          final priced = await _cardWithValoPrice(valo, card);
+          final price = priced['price_eur'];
+          if (price is! num) {
+            unavailable++;
+            continue;
+          }
+          await repository.updateCollectionPriceData(
+            card['id'].toString(),
+            priceEur: price.toDouble(),
+            priceSource: priced['price_source']?.toString(),
+            priceMetric: priced['price_metric']?.toString(),
+            priceObservedAt: priced['price_observed_at']?.toString(),
+            cardData: priced,
+          );
+          updated++;
+        } catch (_) {
+          unavailable++;
+        }
+      }
+      await _refresh();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(updated.toString() + ' van ' + cards.length.toString() +
+              ' collectiekaarten bijgewerkt; ' + unavailable.toString() +
+              ' zonder nieuwe EUR-prijs of niet bijgewerkt.'),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _priceRefreshBusy = false);
+    }
   }
 
   String _gameLabel(String slug) {
@@ -1507,6 +1550,16 @@ class _PortfolioPageState extends State<_PortfolioPage> {
           const SizedBox(height: 6),
           const Text('Collectiewaarde', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800)),
           const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: _priceRefreshBusy || filtered.isEmpty
+                ? null
+                : () => _refreshCollectionPrices(filtered),
+            icon: _priceRefreshBusy
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.currency_exchange),
+            label: Text(_priceRefreshBusy ? 'Collectieprijzen controleren…' : 'Ververs alle collectieprijzen'),
+          ),
+          const SizedBox(height: 12),
           if (snapshot.connectionState == ConnectionState.waiting)
             const LinearProgressIndicator(),
           DropdownButtonFormField<String>(
