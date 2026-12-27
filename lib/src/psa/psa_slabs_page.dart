@@ -135,7 +135,7 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
     setState(() => _saving = true);
     try {
       await _repository.addSlab(cardName: name.text, game: game, grade: grade, certNumber: cert.text,
-        setName: set.text, cardNumber: number.text, language: language.text, yearLabel: year.text, recognitionData: {'ocr_text': _recognizedText, 'ocr_used': _recognizedText.isNotEmpty});
+        setName: set.text, cardNumber: number.text, language: language.text, yearLabel: year.text, slabPhotoPath: _scanPhoto?.path, recognitionData: {'ocr_text': _recognizedText, 'ocr_used': _recognizedText.isNotEmpty});
       if (!mounted) return;
       setState(() { _slabs = _repository.getSlabs(); _saving = false; });
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PSA-slab opgeslagen in je PSA-binder.')));
@@ -246,7 +246,7 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                     SizedBox(height: 12),
                     Text('Je PSA-binder is nog leeg', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                     SizedBox(height: 7),
-                    Text('Bewaar je PSA-kaarten apart van je raw collectie. De PSA-scanfunctie wordt als volgende stap toegevoegd.',
+                    Text('Bewaar je PSA-kaarten apart van je raw collectie. Scan het label en controleer de herkende gegevens voordat je opslaat.',
                       textAlign: TextAlign.center, style: TextStyle(color: _psaMuted, height: 1.45)),
                   ]),
                 )
@@ -260,7 +260,7 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                       leading: Container(width: 52, height: 68,
                         decoration: BoxDecoration(color: const Color(0xFF182944), borderRadius: BorderRadius.circular(9),
                           border: Border.all(color: _psaGold.withValues(alpha: .7))),
-                        child: const Icon(Icons.workspace_premium, color: _psaGold, size: 28)),
+                        child: (slab['slab_photo_signed_url'] is String) ? ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(slab['slab_photo_signed_url'] as String, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium, color: _psaGold, size: 28))) : const Icon(Icons.workspace_premium, color: _psaGold, size: 28)),
                       title: Text(slab['card_name']?.toString() ?? 'PSA-kaart', style: const TextStyle(fontWeight: FontWeight.w800)),
                       subtitle: Text([
                         slab['game']?.toString() ?? '',
