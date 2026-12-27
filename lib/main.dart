@@ -157,21 +157,107 @@ class _CatalogHome extends StatefulWidget {
 class _CatalogHomeState extends State<_CatalogHome> {
   String game = 'Pokémon', language = 'Nederlands', tab = 'Alle';
   final search = TextEditingController();
+  final _valo = ValoGatewayClient();
+  final _collection = CollectionRepository();
+  List<Map<String, dynamic>> _searchResults = [];
+  bool _searchBusy = false;
+  String? _searchError;
+  bool _hasSearched = false;
+
+  static const _gameIds = {
+    'Pokémon': 'pokemon',
+    'One Piece': 'onepiece',
+    'Lorcana': 'lorcana',
+    'Yu-Gi-Oh!': 'yugioh',
+    'Magic: The Gathering': 'magic',
+  };
+
+  Future<void> _searchCatalog() async {
+    final query = search.text.trim();
+    if (query.length < 2) {
+      setState(() { _searchError = 'Typ minimaal 2 tekens om te zoeken.'; _hasSearched = false; });
+      return;
+    }
+    setState(() { _searchBusy = true; _searchError = null; _hasSearched = true; });
+    try {
+      final response = await _valo.searchCards(game: _gameIds[game] ?? 'pokemon', query: query);
+      final raw = response['items'] ?? response['cards'] ?? response['results'];
+      final rows = raw is List
+          ? raw.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+          : <Map<String, dynamic>>[];
+      if (mounted) setState(() => _searchResults = rows);
+    } on ValoGatewayException catch (error) {
+      if (mounted) setState(() { _searchError = error.message; _searchResults = []; });
+    } catch (error) {
+      if (mounted) setState(() { _searchError = 'Zoeken is mislukt: $error'; _searchResults = []; });
+    } finally {
+      if (mounted) setState(() => _searchBusy = false);
+    }
+  }
+
+  Future<void> _addCatalogCard(Map<String, dynamic> item) async {
+    final rawId = item['card_id'] ?? item['id'];
+    final id = rawId?.toString();
+    if (id == null || id.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Deze cataloguskaart heeft geen geldig Valo-kaart-ID.')));
+      return;
+    }
+    final rawImage = item['image_url'] ?? item['image'] ?? item['image_small'];
+    final imageUrl = rawImage is String && rawImage.startsWith('http') ? rawImage : null;
+    final rawSet = item['edition'] ?? item['set'] ?? item['set_name'];
+    final setName = rawSet is Map ? (rawSet['name'] ?? rawSet['title'])?.toString() : rawSet?.toString();
+    final rawNumber = item['number'] ?? item['card_number'] ?? item['collector_number'];
+    try {
+      await _collection.addCard(
+        valoCardId: id,
+        game: game,
+        name: (item['name'] ?? item['title'] ?? 'Onbekende kaart').toString(),
+        setName: setName,
+        cardNumber: rawNumber?.toString(),
+        language: (item['language'] ?? '').toString().isEmpty ? null : item['language'].toString(),
+        variant: (item['variant'] ?? item['finish'] ?? '').toString().isEmpty ? null : (item['variant'] ?? item['finish']).toString(),
+        imageUrl: imageUrl,
+        cardData: item,
+      );
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kaart toegevoegd aan je collectie.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Toevoegen mislukt: $error')));
+    }
+  }
   @override
   void dispose() { search.dispose(); super.dispose(); }
 
-  void chooseGame() => showModalBottomSheet<void>(context: context, backgroundColor: panel, showDragHandle: true,
-    builder: (context) => SafeArea(child: Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Game', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 18),
-      for (final name in ['Pokémon', 'One Piece', 'Lorcana', 'Yu-Gi-Oh!', 'Magic: The Gathering'])
-        Padding(padding: const EdgeInsets.only(bottom: 10), child: ListTile(
-          tileColor: game == name ? blue : panel2, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-          leading: const Icon(Icons.style_outlined), title: Text(name),
-          trailing: game == name ? const Icon(Icons.check_circle) : null,
-          onTap: () { setState(() => game = name); Navigator.pop(context); },
-        )),
-    ]))));
+  void chooseGame() {
+    final gameSearch = TextEditingController();
+    showModalBottomSheet<void>(
+      context: context, backgroundColor: panel, showDragHandle: true, isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(builder: (context, refreshSheet) {
+        final options = _gameIds.keys.where((name) =>
+          name.toLowerCase().contains(gameSearch.text.trim().toLowerCase())).toList();
+        return SafeArea(child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Zoek een game', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            TextField(controller: gameSearch, onChanged: (_) => refreshSheet(() {}),
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Pokémon, One Piece, Magic…')),
+            const SizedBox(height: 12),
+            for (final name in options) ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.style_outlined),
+              title: Text(name),
+              trailing: game == name ? const Icon(Icons.check_circle, color: gold) : null,
+              onTap: () {
+                setState(() { game = name; _searchResults = []; _hasSearched = false; });
+                Navigator.pop(sheetContext);
+              },
+            ),
+            if (options.isEmpty) const Text('Geen game gevonden.', style: TextStyle(color: muted)),
+          ]),
+        ));
+      }),
+    ).whenComplete(gameSearch.dispose);
+  }
 
   @override
   Widget build(BuildContext context) => CustomScrollView(slivers: [SliverPadding(
@@ -190,10 +276,40 @@ class _CatalogHomeState extends State<_CatalogHome> {
           Text(value, style: TextStyle(color: tab == value ? const Color(0xFFF4EBD5) : muted, fontSize: 16, fontWeight: FontWeight.w700)),
           const SizedBox(height: 14), Container(height: 4, decoration: BoxDecoration(color: tab == value ? blue : Colors.transparent, borderRadius: BorderRadius.circular(4))),
         ])))]),
-      TextField(controller: search, decoration: InputDecoration(hintText: 'Zoek kaarten, sets, sealed...', hintStyle: const TextStyle(color: muted),
-        prefixIcon: const Icon(Icons.search, color: muted), filled: true, fillColor: panel,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(17), borderSide: const BorderSide(color: line)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(17), borderSide: const BorderSide(color: line)))),
+      Row(children: [
+        Expanded(child: TextField(
+          controller: search,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => _searchCatalog(),
+          decoration: InputDecoration(hintText: 'Zoek kaartnaam of kaartnummer…', hintStyle: const TextStyle(color: muted),
+            prefixIcon: const Icon(Icons.search, color: muted), filled: true, fillColor: panel,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(17), borderSide: const BorderSide(color: line)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(17), borderSide: const BorderSide(color: line))),
+        )),
+        const SizedBox(width: 8),
+        IconButton.filled(onPressed: _searchBusy ? null : _searchCatalog,
+          icon: _searchBusy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search),
+          tooltip: 'Zoeken'),
+      ]),
+      if (_searchError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_searchError!, style: const TextStyle(color: Colors.redAccent))),
+      if (_hasSearched && !_searchBusy && _searchError == null) ...[
+        const SizedBox(height: 12),
+        Text('${_searchResults.length} resultaten voor "${search.text.trim()}"', style: const TextStyle(color: muted)),
+        if (_searchResults.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Geen kaarten gevonden. Probeer een andere zoekterm of game.', style: TextStyle(color: muted))),
+        ..._searchResults.map((item) {
+          final rawImage = item['image_url'] ?? item['image'] ?? item['image_small'];
+          final imageUrl = rawImage is String && rawImage.startsWith('http') ? rawImage : null;
+          final rawSet = item['edition'] ?? item['set'] ?? item['set_name'];
+          final setName = rawSet is Map ? (rawSet['name'] ?? rawSet['title'])?.toString() : rawSet?.toString();
+          final number = item['number'] ?? item['card_number'] ?? item['collector_number'];
+          return Card(color: panel, child: ListTile(
+            leading: imageUrl == null ? const Icon(Icons.style, color: gold) : Image.network(imageUrl, width: 48, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.style, color: gold)),
+            title: Text((item['name'] ?? item['title'] ?? 'Onbekende kaart').toString()),
+            subtitle: Text([if (setName != null && setName.isNotEmpty) setName, if (number != null) '#${number}'].join(' · '), style: const TextStyle(color: muted)),
+            trailing: IconButton(onPressed: () => _addCatalogCard(item), icon: const Icon(Icons.add_circle_outline, color: gold), tooltip: 'Toevoegen aan collectie'),
+          ));
+        }),
+      ],
       const SizedBox(height: 26),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         const Text('Alle sets', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
