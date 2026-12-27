@@ -2134,7 +2134,15 @@ class _WishlistPageState extends State<_WishlistPage> {
     if (price == null) return 'Marktprijs: nog niet ververst';
     final target = (card['target_price_eur'] as num?)?.toDouble();
     if (target == null) return 'Marktprijs: ${_euro(price)}';
-    return 'Marktprijs: ${_euro(price)} · ${price <= target ? 'op/onder doelprijs' : 'boven doelprijs'}';
+    final difference = (price - target).abs();
+    final percent = target > 0 ? (difference / target * 100) : null;
+    final comparison = price <= target
+        ? ' ${_euro(difference)} onder doelprijs'
+        : ' ${_euro(difference)} boven doelprijs';
+    final percentLabel = percent == null
+        ? ''
+        : ' (${percent.toStringAsFixed(1).replaceAll('.', ',')}%)';
+    return 'Marktprijs: ${_euro(price)} ·${comparison}${percentLabel}';
   }
   Future<void> _setTargetPrice(Map<String, dynamic> card) async {
     final controller = TextEditingController(
