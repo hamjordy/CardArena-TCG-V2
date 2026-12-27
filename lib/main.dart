@@ -1895,7 +1895,22 @@ class _WishlistPageState extends State<_WishlistPage> {
       final value = priced['price_eur'];
       if (value is num) {
         nextPrices[card['id'].toString()] = value.toDouble();
-        updated++;
+        final mergedData = <String, dynamic>{
+          if (rawData is Map) ...Map<String, dynamic>.from(rawData),
+          'price_eur': value.toDouble(),
+          'price_source': priced['price_source'],
+          'price_metric': priced['price_metric'],
+          'price_observed_at': priced['price_observed_at'],
+        };
+        try {
+          await _repository.updateWishlistPriceData(
+            card['id'].toString(),
+            mergedData,
+          );
+          updated++;
+        } catch (_) {
+          // Keep the live result visible even if its cache cannot be saved.
+        }
       }
     }
     if (!mounted) return;
@@ -1909,7 +1924,9 @@ class _WishlistPageState extends State<_WishlistPage> {
   }
 
   String _wishlistPriceLabel(Map<String, dynamic> card) {
-    final price = _liveWishlistPrices[card['id'].toString()];
+    final rawData = card['card_data'];
+    final cached = rawData is Map ? rawData['price_eur'] : null;
+    final price = _liveWishlistPrices[card['id'].toString()] ?? (cached is num ? cached.toDouble() : null);
     if (price == null) return 'Marktprijs: nog niet ververst';
     final target = (card['target_price_eur'] as num?)?.toDouble();
     if (target == null) return 'Marktprijs: ${_euro(price)}';
