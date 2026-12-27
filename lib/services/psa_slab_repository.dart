@@ -26,6 +26,7 @@ class PsaSlabRepository {
     String? cardNumber,
     String? language,
     String? yearLabel,
+    Map<String, dynamic> recognitionData = const {},
   }) async {
     final cert = certNumber?.trim();
     if (cert != null && cert.isNotEmpty) {
@@ -43,6 +44,7 @@ class PsaSlabRepository {
       'card_number': _emptyToNull(cardNumber),
       'language': _emptyToNull(language),
       'year_label': _emptyToNull(yearLabel),
+      'recognition_data': recognitionData,
     });
   }
 
