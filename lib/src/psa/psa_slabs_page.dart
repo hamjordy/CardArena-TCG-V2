@@ -181,6 +181,52 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
     }
   }
 
+  Future<void> _editSlabValue(Map<String, dynamic> slab) async {
+    final current = slab['estimated_value_eur'];
+    final value = TextEditingController(text: current == null ? '' : current.toString());
+    final source = TextEditingController(text: (slab['price_source'] ?? '').toString());
+    final key = GlobalKey<FormState>();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _psaPanel,
+        title: const Text('PSA-waarde bijwerken'),
+        content: Form(
+          key: key,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextFormField(
+              controller: value,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Geschatte marktwaarde (€)', prefixText: '€ '),
+              validator: (text) {
+                if (text == null || text.trim().isEmpty) return null;
+                final parsed = double.tryParse(text.trim().replaceAll(',', '.'));
+                if (parsed == null || parsed < 0) return 'Vul een geldig bedrag in.';
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(controller: source, decoration: const InputDecoration(labelText: 'Prijsbron (bijv. PSA Price Guide)')),
+            const SizedBox(height: 8),
+            const Text('Vul alleen een waarde in die je zelf bij een betrouwbare bron hebt gecontroleerd.', style: TextStyle(color: _psaMuted, fontSize: 12)),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Annuleren')),
+          FilledButton(onPressed: () { if (key.currentState?.validate() ?? false) Navigator.pop(dialogContext, true); }, child: const Text('Waarde opslaan')),
+        ],
+      ),
+    );
+    if (accepted == true && mounted) {
+      final raw = value.text.trim().replaceAll(',', '.');
+      await _repository.updateSlabValue(id: slab['id'].toString(), valueEur: raw.isEmpty ? null : double.parse(raw), source: source.text);
+      await _reload();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PSA-waardering bijgewerkt.')));
+    }
+    value.dispose();
+    source.dispose();
+  }
+
   Future<void> _showSlabDetails(Map<String, dynamic> slab) async {
     final cert = (slab['cert_number'] ?? '').toString().trim();
     final photoUrl = (slab['slab_photo_signed_url'] ?? '').toString();
@@ -243,7 +289,28 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                 _detailRow('Jaar', slab['year_label']),
                 _detailRow('Collectiekoppeling',
                   (slab['collection_card_id'] ?? '').toString().isEmpty ? 'Geen' : 'Gekoppeld'),
+                _detailRow('Geschatte waarde', slab['estimated_value_eur'] == null ? 'Nog niet ingevuld' : '€ ' + (double.tryParse(slab['estimated_value_eur'].toString())?.toStringAsFixed(2) ?? slab['estimated_value_eur'].toString())),
+                _detailRow('Prijsbron', slab['price_source']),
+                _detailRow('Laatste prijscontrole', slab['price_observed_at'] == null ? null : DateTime.tryParse(slab['price_observed_at'].toString())?.toLocal().toString().split('.').first),
                 const SizedBox(height: 18),
+                SizedBox(width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () async { await _editSlabValue(slab); if (mounted) Navigator.pop(dialogContext); },
+                    icon: const Icon(Icons.euro), label: const Text('PSA-waardering invoeren / wijzigen'),
+                  )),
+                const SizedBox(height: 8),
+                SizedBox(width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => launchUrl(Uri.https('www.psacard.com', '/priceguide'), mode: LaunchMode.externalApplication),
+                    icon: const Icon(Icons.open_in_new), label: const Text('Open officiële PSA Price Guide'),
+                  )),
+                const SizedBox(height: 8),
+                SizedBox(width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => launchUrl(Uri.https('www.psacard.com', '/auctionprices'), mode: LaunchMode.externalApplication),
+                    icon: const Icon(Icons.show_chart), label: const Text('Bekijk PSA Auction Prices'),
+                  )),
+                const SizedBox(height: 8),
                 if (cert.isNotEmpty)
                   SizedBox(width: double.infinity,
                     child: FilledButton.icon(
