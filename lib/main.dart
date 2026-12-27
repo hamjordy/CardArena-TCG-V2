@@ -1912,6 +1912,28 @@ class _WishlistPageState extends State<_WishlistPage> {
     }
   }
 
+  Future<void> _openWishlistCard(Map<String, dynamic> card) async {
+    final rawData = card['card_data'];
+    final detailCard = <String, dynamic>{
+      if (rawData is Map) ...Map<String, dynamic>.from(rawData),
+      ...card,
+      'name': card['name'] ?? (rawData is Map ? rawData['name'] : null),
+      'game': card['game'],
+      'set_name': card['set_name'],
+      'card_number': card['card_number'],
+      'image_url': card['image_url'],
+      'language': card['language'],
+      'target_price_eur': card['target_price_eur'],
+    };
+    final pricedCard = await _cardWithValoPrice(ValoGatewayClient(), detailCard);
+    if (!mounted) return;
+    await CardDetailView.show(
+      context,
+      pricedCard,
+      game: card['game']?.toString(),
+    );
+  }
+
   Future<void> _remove(Map<String, dynamic> card) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -2019,20 +2041,7 @@ class _WishlistPageState extends State<_WishlistPage> {
             decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: line)),
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              onTap: () {
-                final rawData = card['card_data'];
-                final detailCard = <String, dynamic>{
-                  if (rawData is Map) ...Map<String, dynamic>.from(rawData),
-                  ...card,
-                  'name': card['name'] ?? (rawData is Map ? rawData['name'] : null),
-                  'game': card['game'],
-                  'set_name': card['set_name'],
-                  'card_number': card['card_number'],
-                  'image_url': card['image_url'],
-                  'language': card['language'],
-                };
-                CardDetailView.show(context, detailCard, game: card['game']?.toString());
-              },
+              onTap: () => _openWishlistCard(card),
               leading: (card['image_url'] ?? '').toString().startsWith('https://')
                 ? ClipRRect(borderRadius: BorderRadius.circular(7), child: Image.network(card['image_url'], width: 48, height: 66, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.style, color: muted)))
                 : const Icon(Icons.favorite, color: gold),
