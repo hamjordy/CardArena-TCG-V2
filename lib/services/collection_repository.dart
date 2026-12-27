@@ -211,7 +211,7 @@ class CollectionRepository {
     return List<Map<String, dynamic>>.from(rows);
   }
 
-  Future<void> addToWishlist({
+  Future<bool> addToWishlist({
     required String valoCardId,
     required String game,
     required String name,
@@ -221,8 +221,19 @@ class CollectionRepository {
     String? imageUrl,
     required Map<String, dynamic> cardData,
   }) async {
+    final userId = _userId;
+    final existingRows = await _client.from('wishlist_cards')
+        .select('id, language')
+        .eq('user_id', userId)
+        .eq('valo_card_id', valoCardId)
+        .eq('game', game);
+    final alreadySaved = List<Map<String, dynamic>>.from(existingRows).any((row) =>
+        (row['language'] ?? '').toString().trim().toLowerCase() ==
+        (language ?? '').trim().toLowerCase());
+    if (alreadySaved) return false;
+
     await _client.from('wishlist_cards').insert({
-      'user_id': _userId,
+      'user_id': userId,
       'valo_card_id': valoCardId,
       'game': game,
       'name': name,
@@ -232,5 +243,6 @@ class CollectionRepository {
       'image_url': imageUrl,
       'card_data': cardData,
     });
+    return true;
   }
 }
