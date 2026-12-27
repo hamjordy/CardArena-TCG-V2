@@ -1583,6 +1583,32 @@ class _PortfolioPageState extends State<_PortfolioPage> {
       }).toList()
         ..sort((a, b) => (b['value'] as double).compareTo(a['value'] as double));
 
+      final gameValueRanking = <String, List<Map<String, dynamic>>>{};
+      for (final card in filtered) {
+        final game = (card['game'] ?? '').toString();
+        if (game.isEmpty) continue;
+        gameValueRanking.putIfAbsent(game, () => <Map<String, dynamic>>[]).add(card);
+      }
+      final sortedGameValues = gameValueRanking.entries.map((entry) {
+        final rows = entry.value;
+        final value = rows.fold<double>(0, (sum, card) {
+          final price = card['price_eur'];
+          final quantity = (card['quantity'] as num?)?.toInt() ?? 1;
+          return sum + (price is num ? price.toDouble() * quantity : 0);
+        });
+        final known = rows.where((card) => card['price_eur'] is num).length;
+        final copies = rows.fold<int>(0, (sum, card) =>
+            sum + ((card['quantity'] as num?)?.toInt() ?? 1));
+        return <String, dynamic>{
+          'game': entry.key,
+          'value': value,
+          'known': known,
+          'rows': rows.length,
+          'copies': copies,
+        };
+      }).toList()
+        ..sort((a, b) => (b['value'] as double).compareTo(a['value'] as double));
+
       final conditionGroups = <String, int>{};
       for (final card in filtered) {
         final condition = (card['condition'] ?? 'Onbekend').toString();
@@ -1750,6 +1776,36 @@ class _PortfolioPageState extends State<_PortfolioPage> {
                 Text(_euro(value), style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
               ]));
           }),
+          const SizedBox(height: 18),
+          const Text('Collectiewaarde per TCG', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (sortedGameValues.isEmpty)
+                const Text('Nog geen TCG-waardes beschikbaar.', style: TextStyle(color: muted))
+              else ...sortedGameValues.map((data) {
+                final known = data['known'] as int;
+                final rows = data['rows'] as int;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(children: [
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(_gameLabel(data['game'] as String), style: const TextStyle(fontWeight: FontWeight.w700)),
+                      Text('${data['copies']} exemplaren · $known van $rows registraties met prijs',
+                          style: const TextStyle(color: muted, fontSize: 10)),
+                    ])),
+                    Text(_euro(data['value'] as double),
+                        style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
+                  ]),
+                );
+              }),
+              const SizedBox(height: 4),
+              const Text('Waarde op basis van opgeslagen EUR-prijzen × aantal. Onbekende prijzen worden apart gehouden.',
+                  style: TextStyle(color: muted, fontSize: 10, height: 1.4)),
+            ]),
+          ),
           const SizedBox(height: 18),
           const Text('Collectiewaarde per set', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
