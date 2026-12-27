@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class PsaSlabRepository {
@@ -14,7 +15,17 @@ class PsaSlabRepository {
 
   Future<List<Map<String, dynamic>>> getSlabs() async {
     final rows = await _client.from('psa_slabs').select().eq('user_id', _userId).order('created_at', ascending: false);
-    return List<Map<String, dynamic>>.from(rows);
+    final slabs = List<Map<String, dynamic>>.from(rows);
+    for (final slab in slabs) {
+      final path = slab['slab_image_url']?.toString();
+      if (path != null && path.isNotEmpty) {
+        try {
+          slab['slab_photo_signed_url'] = await _client.storage
+              .from('psa-slab-photos').createSignedUrl(path, 3600);
+        } catch (_) {}
+      }
+    }
+    return slabs;
   }
 
   Future<void> addSlab({
@@ -27,6 +38,7 @@ class PsaSlabRepository {
     String? language,
     String? yearLabel,
     Map<String, dynamic> recognitionData = const {},
+    String? slabPhotoPath,
   }) async {
     final cert = certNumber?.trim();
     if (cert != null && cert.isNotEmpty) {
@@ -34,7 +46,23 @@ class PsaSlabRepository {
           .eq('user_id', _userId).ilike('cert_number', cert).maybeSingle();
       if (existing != null) throw StateError('Dit PSA-certificaat staat al in je PSA-binder.');
     }
-    await _client.from('psa_slabs').insert({
+    String? storedPhotoPath;
+    if (slabPhotoPath != null && slabPhotoPath.isNotEmpty) {
+      final file = File(slabPhotoPath);
+      if (await file.exists()) {
+        final extension = slabPhotoPath.toLowerCase().endsWith('.png') ? 'png' :
+            (slabPhotoPath.toLowerCase().endsWith('.webp') ? 'webp' : 'jpg');
+        final contentType = extension == 'png' ? 'image/png' :
+            (extension == 'webp' ? 'image/webp' : 'image/jpeg');
+        storedPhotoPath = '$_userId/${DateTime.now().microsecondsSinceEpoch}.$extension';
+        await _client.storage.from('psa-slab-photos').upload(
+          storedPhotoPath, file,
+          fileOptions: FileOptions(contentType: contentType, upsert: false),
+        );
+      }
+    }
+    try {
+      await _client.from('psa_slabs').insert({
       'user_id': _userId,
       'card_name': cardName.trim(),
       'game': game,
@@ -45,7 +73,14 @@ class PsaSlabRepository {
       'language': _emptyToNull(language),
       'year_label': _emptyToNull(yearLabel),
       'recognition_data': recognitionData,
+      'slab_image_url': storedPhotoPath,
     });
+    } catch (_) {
+      if (storedPhotoPath != null) {
+        try { await _client.storage.from('psa-slab-photos').remove([storedPhotoPath]); } catch (_) {}
+      }
+      rethrow;
+    }
   }
 
   String? _emptyToNull(String? value) {
