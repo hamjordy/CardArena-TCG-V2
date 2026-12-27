@@ -1,4 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import '../../services/psa_slab_repository.dart';
 
 const _psaBg = Color(0xFF080D17);
@@ -17,6 +20,13 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
   final _repository = PsaSlabRepository();
   late Future<List<Map<String, dynamic>>> _slabs;
   bool _saving = false;
+  bool _scanning = false;
+  final _picker = ImagePicker();
+  final _recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+  XFile? _scanPhoto;
+  String _recognizedText = '';
+  String? _detectedCert;
+  double? _detectedGrade;
 
   @override
   void initState() {
@@ -30,9 +40,34 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
     await next;
   }
 
+  @override
+  void dispose() { _recognizer.close(); super.dispose(); }
+
+  Future<void> _scanPsaLabel(ImageSource source) async {
+    if (_scanning) return;
+    try {
+      final photo = await _picker.pickImage(source: source, imageQuality: 90, maxWidth: 2000);
+      if (photo == null || !mounted) return;
+      setState(() { _scanning = true; _scanPhoto = photo; _recognizedText = ''; _detectedCert = null; _detectedGrade = null; });
+      final result = await _recognizer.processImage(InputImage.fromFilePath(photo.path));
+      final text = result.text;
+      final normalized = text.toUpperCase().replaceAll('\n', ' ');
+      final certMatch = RegExp(r'\b\d{7,10}\b').firstMatch(normalized);
+      final gradeMatch = RegExp(r'\b(?:GEM\s*MT|GEM\s*MINT|MINT|NM-MT|NM|EX-MT|EX|VG-EX|VG)?\s*(10|9\.5|9|8\.5|8|7\.5|7|6|5|4|3|2|1)\b').firstMatch(normalized);
+      final parsedGrade = gradeMatch == null ? null : double.tryParse(gradeMatch.group(1)!);
+      if (!mounted) return;
+      setState(() { _recognizedText = text; _detectedCert = certMatch?.group(0); _detectedGrade = parsedGrade; _scanning = false; });
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(certMatch == null ? 'Tekst gelezen. Controleer het certificaatnummer handmatig.' : 'PSA-label gelezen. Controleer de herkende gegevens.')));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _scanning = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('PSA-label scannen mislukt: ' + error.toString())));
+    }
+  }
+
   Future<void> _addSlab() async {
     final name = TextEditingController();
-    final cert = TextEditingController();
+    final cert = TextEditingController(text: _detectedCert ?? '');
     final set = TextEditingController();
     final number = TextEditingController();
     final language = TextEditingController(text: 'English');
@@ -40,7 +75,8 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
     const games = ['Pokémon', 'One Piece', 'Lorcana', 'Yu-Gi-Oh!', 'Magic: The Gathering'];
     const grades = [10.0, 9.5, 9.0, 8.5, 8.0, 7.5, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0];
     String game = games.first;
-    double grade = 10;
+    double grade = _detectedGrade ?? 10;
+    if (!grades.contains(grade)) grade = 10;
     final formKey = GlobalKey<FormState>();
     final accepted = await showDialog<bool>(
       context: context,
@@ -153,6 +189,36 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                   icon: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add),
                   label: const Text('Toevoegen')),
               ]),
+              const SizedBox(height: 18),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: _psaPanel, borderRadius: BorderRadius.circular(18), border: Border.all(color: _psaLine)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('PSA-label scanner', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                  const SizedBox(height: 5),
+                  const Text('Fotografeer het PSA-label. OCR leest tekst; controleer certificaatnummer en grade altijd zelf.', style: TextStyle(color: _psaMuted, height: 1.4)),
+                  if (_scanPhoto != null) ...[
+                    const SizedBox(height: 12),
+                    ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File(_scanPhoto!.path), height: 170, width: double.infinity, fit: BoxFit.contain)),
+                  ],
+                  if (_detectedCert != null || _detectedGrade != null) ...[
+                    const SizedBox(height: 10),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      if (_detectedCert != null) Chip(label: Text('Cert: ' + _detectedCert!)),
+                      if (_detectedGrade != null) Chip(label: Text('Grade: ' + _detectedGrade.toString())),
+                    ]),
+                  ],
+                  if (_recognizedText.isNotEmpty) ExpansionTile(tilePadding: EdgeInsets.zero, title: const Text('Alle herkende tekst bekijken'), children: [SelectableText(_recognizedText)]),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(child: OutlinedButton.icon(onPressed: _scanning ? null : () => _scanPsaLabel(ImageSource.camera), icon: const Icon(Icons.camera_alt_outlined), label: const Text('Label fotograferen'))),
+                    const SizedBox(width: 8),
+                    Expanded(child: OutlinedButton.icon(onPressed: _scanning ? null : () => _scanPsaLabel(ImageSource.gallery), icon: const Icon(Icons.photo_library_outlined), label: const Text('Galerij'))),
+                  ]),
+                  if (_scanning) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
+                  if (_scanPhoto != null) Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _scanning ? null : _addSlab, icon: const Icon(Icons.add_circle_outline), label: const Text('Gegevens controleren en toevoegen'))),
+                ]),
+              ),
               const SizedBox(height: 18),
               Container(
                 padding: const EdgeInsets.all(16),
