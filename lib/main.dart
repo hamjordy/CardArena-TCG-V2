@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -730,38 +731,70 @@ class _PortfolioPageState extends State<_PortfolioPage> {
   }
 
   dynamic _storedCardField(Map<String, dynamic> row, String field) {
-    final direct = row[field];
-    if (direct != null && direct.toString().trim().isNotEmpty) return direct;
-    final data = row['card_data'];
-    if (data is! Map) return null;
-    final candidate = data['candidate'];
-    if (candidate is! Map) return null;
-    final rawCard = candidate['card'];
-    final card = rawCard is Map ? rawCard : candidate;
-    dynamic pick(List<String> keys) {
-      for (final source in [card, candidate]) {
-        for (final key in keys) {
-          final value = source[key];
-          if (value != null && value.toString().trim().isNotEmpty) {
-            if (value is Map) {
-              final nested = value['name'] ?? value['label'] ?? value['value'] ?? value['code'];
-              if (nested != null && nested.toString().trim().isNotEmpty) return nested;
-            } else {
-              return value;
-            }
+    final aliases = switch (field) {
+      'set_name' => ['set_name', 'edition', 'edition_name', 'set', 'expansion'],
+      'card_number' => ['card_number', 'number', 'collector_number', 'collectorNumber'],
+      'language' => ['language', 'lang', 'locale'],
+      'variant' => ['variant', 'finish', 'printing', 'rarity_variant'],
+      'condition' => ['condition'],
+      _ => [field],
+    };
+
+    dynamic decode(dynamic value) {
+      if (value is String) {
+        final trimmed = value.trim();
+        if ((trimmed.startsWith('{') && trimmed.endsWith('}')) ||
+            (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+          try { return jsonDecode(trimmed); } catch (_) {}
+        }
+      }
+      return value;
+    }
+
+    dynamic find(dynamic node, [int depth = 0]) {
+      if (node == null || depth > 7) return null;
+      node = decode(node);
+      if (node is Map) {
+        // Prefer exact metadata keys at this level before descending.
+        for (final key in aliases) {
+          final value = decode(node[key]);
+          if (value == null) continue;
+          if (value is Map) {
+            final label = value['name'] ?? value['label'] ?? value['value'] ??
+                value['code'] ?? value['title'];
+            if (label != null && label.toString().trim().isNotEmpty) return label;
+          } else if (value is! List && value.toString().trim().isNotEmpty) {
+            return value;
           }
+        }
+        // Valo responses may wrap the card in candidate/card/data/metadata,
+        // or add another envelope. Search nested maps and lists as well.
+        for (final value in node.values) {
+          final found = find(value, depth + 1);
+          if (found != null && found.toString().trim().isNotEmpty) return found;
+        }
+      } else if (node is List) {
+        for (final value in node) {
+          final found = find(value, depth + 1);
+          if (found != null && found.toString().trim().isNotEmpty) return found;
         }
       }
       return null;
     }
-    switch (field) {
-      case 'set_name': return pick(['edition', 'edition_name', 'set_name', 'set']);
-      case 'card_number': return pick(['number', 'card_number', 'collector_number']);
-      case 'language': return pick(['language', 'lang']);
-      case 'variant': return pick(['finish', 'variant', 'printing']);
-      case 'condition': return row['condition'] ?? 'Near Mint';
-      default: return pick([field]);
+
+    if (field == 'condition') {
+      final condition = row['condition'];
+      return condition == null || condition.toString().trim().isEmpty
+          ? 'Near Mint' : condition;
     }
+    final direct = row[field];
+    if (direct != null && direct.toString().trim().isNotEmpty) {
+      final normalized = decode(direct);
+      if (normalized is! Map && normalized is! List) return normalized;
+      final label = find(normalized);
+      if (label != null) return label;
+    }
+    return find(row);
   }
 
   String _storedText(Map<String, dynamic> row, String field, {String fallback = ''}) {
