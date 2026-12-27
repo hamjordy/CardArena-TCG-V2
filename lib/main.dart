@@ -218,6 +218,8 @@ class _CatalogHomeState extends State<_CatalogHome> {
   String? _searchError;
   String? _nextCursor;
   bool _hasSearched = false;
+  String _setFilter = 'Alle sets';
+  String _languageFilter = 'Alle talen';
 
   static const _gameIds = {
     'Pokémon': 'pokemon',
@@ -226,6 +228,15 @@ class _CatalogHomeState extends State<_CatalogHome> {
     'Yu-Gi-Oh!': 'yugioh',
     'Magic: The Gathering': 'magic',
   };
+
+  String _catalogSetName(Map<String, dynamic> item) {
+    final raw = item['edition'] ?? item['set'] ?? item['set_name'];
+    if (raw is Map) return (raw['name'] ?? raw['title'] ?? '').toString().trim();
+    return (raw ?? '').toString().trim();
+  }
+
+  String _catalogLanguage(Map<String, dynamic> item) =>
+      (item['language'] ?? item['lang'] ?? item['locale'] ?? '').toString().trim();
 
   Future<void> _searchCatalog() async {
     final query = search.text.trim();
@@ -239,6 +250,8 @@ class _CatalogHomeState extends State<_CatalogHome> {
       _hasSearched = true;
       _nextCursor = null;
       _searchResults = [];
+      _setFilter = 'Alle sets';
+      _languageFilter = 'Alle talen';
     });
     try {
       final response = await _valo.searchCards(
@@ -378,7 +391,15 @@ class _CatalogHomeState extends State<_CatalogHome> {
   }
 
   @override
-  Widget build(BuildContext context) => CustomScrollView(slivers: [SliverPadding(
+  Widget build(BuildContext context) {
+    final availableSets = _searchResults.map(_catalogSetName).where((v) => v.isNotEmpty).toSet().toList()..sort();
+    final availableLanguages = _searchResults.map(_catalogLanguage).where((v) => v.isNotEmpty).toSet().toList()..sort();
+    final filteredResults = _searchResults.where((item) {
+      final setMatches = _setFilter == 'Alle sets' || _catalogSetName(item) == _setFilter;
+      final languageMatches = _languageFilter == 'Alle talen' || _catalogLanguage(item) == _languageFilter;
+      return setMatches && languageMatches;
+    }).toList();
+    return CustomScrollView(slivers: [SliverPadding(
     padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
     sliver: SliverList(delegate: SliverChildListDelegate([
       Row(children: [
@@ -412,9 +433,29 @@ class _CatalogHomeState extends State<_CatalogHome> {
       if (_searchError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_searchError!, style: const TextStyle(color: Colors.redAccent))),
       if (_hasSearched && !_searchBusy && _searchError == null) ...[
         const SizedBox(height: 12),
-        Text('${_searchResults.length} resultaten voor "${search.text.trim()}"', style: const TextStyle(color: muted)),
-        if (_searchResults.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('Geen kaarten gevonden. Probeer een andere zoekterm of game.', style: TextStyle(color: muted))),
-        ..._searchResults.map((item) {
+        Text('${filteredResults.length} van ${_searchResults.length} resultaten voor "${search.text.trim()}"', style: const TextStyle(color: muted)),
+        if (availableSets.isNotEmpty || availableLanguages.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            if (availableSets.isNotEmpty) Expanded(child: DropdownButtonFormField<String>(
+              value: availableSets.contains(_setFilter) ? _setFilter : 'Alle sets',
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Set', isDense: true, filled: true, fillColor: panel),
+              items: ['Alle sets', ...availableSets].map((value) => DropdownMenuItem(value: value, child: Text(value, overflow: TextOverflow.ellipsis))).toList(),
+              onChanged: (value) => setState(() => _setFilter = value ?? 'Alle sets'),
+            )),
+            if (availableSets.isNotEmpty && availableLanguages.isNotEmpty) const SizedBox(width: 10),
+            if (availableLanguages.isNotEmpty) Expanded(child: DropdownButtonFormField<String>(
+              value: availableLanguages.contains(_languageFilter) ? _languageFilter : 'Alle talen',
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Taal', isDense: true, filled: true, fillColor: panel),
+              items: ['Alle talen', ...availableLanguages].map((value) => DropdownMenuItem(value: value, child: Text(value, overflow: TextOverflow.ellipsis))).toList(),
+              onChanged: (value) => setState(() => _languageFilter = value ?? 'Alle talen'),
+            )),
+          ]),
+        ],
+        if (filteredResults.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(_searchResults.isEmpty ? 'Geen kaarten gevonden. Probeer een andere zoekterm of game.' : 'Geen kaarten binnen deze set- en taalselectie.', style: const TextStyle(color: muted))),
+        ...filteredResults.map((item) {
           final rawImage = item['image_url'] ?? item['image'] ?? item['image_small'];
           final imageUrl = rawImage is String && rawImage.startsWith('http') ? rawImage : null;
           final rawSet = item['edition'] ?? item['set'] ?? item['set_name'];
