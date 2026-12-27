@@ -1519,6 +1519,25 @@ class _PortfolioPageState extends State<_PortfolioPage> {
           .map((card) => '${card['game']}|${card['set_name']}|${card['language']}|${card['valo_card_id']}')
           .toSet().length;
       final cardsWithoutSet = filtered.length - cardsWithSet;
+      final setValueRanking = setGroups.entries.map((entry) {
+        final rows = entry.value;
+        final value = rows.fold<double>(0, (sum, card) {
+          final price = card['price_eur'];
+          final quantity = (card['quantity'] as num?)?.toInt() ?? 1;
+          return sum + (price is num ? price.toDouble() * quantity : 0);
+        });
+        final known = rows.where((card) => card['price_eur'] is num).length;
+        final copies = rows.fold<int>(0, (sum, card) =>
+            sum + ((card['quantity'] as num?)?.toInt() ?? 1));
+        return <String, dynamic>{
+          'key': entry.key,
+          'value': value,
+          'known': known,
+          'rows': rows.length,
+          'copies': copies,
+        };
+      }).toList()
+        ..sort((a, b) => (b['value'] as double).compareTo(a['value'] as double));
 
       final conditionGroups = <String, int>{};
       for (final card in filtered) {
@@ -1681,6 +1700,49 @@ class _PortfolioPageState extends State<_PortfolioPage> {
                 Text(_euro(value), style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
               ]));
           }),
+          const SizedBox(height: 18),
+          const Text('Collectiewaarde per set', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (setValueRanking.isEmpty)
+                const Text('Voeg kaarten met een bekende setnaam toe om de setwaardes te zien.', style: TextStyle(color: muted))
+              else ...setValueRanking.take(10).toList().asMap().entries.map((entry) {
+                final data = entry.value;
+                final parts = (data['key'] as String).split('::');
+                final setGame = parts.first;
+                final setName = parts.length > 1 ? parts[1] : 'Onbekende set';
+                final language = parts.length > 2 && parts[2].isNotEmpty ? parts[2] : 'Taal onbekend';
+                final known = data['known'] as int;
+                final rows = data['rows'] as int;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(setName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(_gameLabel(setGame) + ' · ' + language + ' · ' +
+                            data['copies'].toString() + ' kaarten',
+                            style: const TextStyle(color: muted, fontSize: 10)),
+                      ])),
+                      const SizedBox(width: 8),
+                      Text(_euro(data['value'] as double),
+                          style: const TextStyle(color: gold, fontWeight: FontWeight.w800)),
+                    ]),
+                    const SizedBox(height: 4),
+                    Text(known.toString() + ' van ' + rows.toString() +
+                        ' registraties met bekende prijs',
+                        style: const TextStyle(color: muted, fontSize: 10)),
+                  ]),
+                );
+              }),
+              const SizedBox(height: 4),
+              const Text('Top 10 sets op basis van opgeslagen EUR-prijzen × aantal. Sets zonder prijsinformatie tellen niet mee als €0.',
+                  style: TextStyle(color: muted, fontSize: 10, height: 1.4)),
+            ]),
+          ),
           const SizedBox(height: 18),
           const Text('Collectie-analytics', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
