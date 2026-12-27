@@ -1002,7 +1002,7 @@ class _PortfolioPageState extends State<_PortfolioPage> {
       final missingPrices = filtered.where((c) => c['price_eur'] == null).length;
       final quantityTotal = filtered.fold<int>(0, (sum, c) => sum + ((c['quantity'] as num?)?.toInt() ?? 1));
       final setGroups = <String, List<Map<String, dynamic>>>{};
-      for (final card in allCards) {
+      for (final card in filtered) {
         final game = (card['game'] ?? '').toString();
         final setName = (card['set_name'] ?? '').toString().trim();
         if (game.isEmpty || setName.isEmpty) continue;
@@ -1012,22 +1012,22 @@ class _PortfolioPageState extends State<_PortfolioPage> {
       }
       final sortedSetKeys = setGroups.keys.toList()
         ..sort((a, b) => a.split('::').last.toLowerCase().compareTo(b.split('::').last.toLowerCase()));
-      final cardsWithSet = allCards.where((card) => (card['set_name'] ?? '').toString().trim().isNotEmpty).length;
+      final cardsWithSet = filtered.where((card) => (card['set_name'] ?? '').toString().trim().isNotEmpty).length;
       final uniqueSetCards = setGroups.values
           .expand((rows) => rows)
           .map((card) => '${card['game']}|${card['set_name']}|${card['language']}|${card['valo_card_id']}')
           .toSet().length;
-      final cardsWithoutSet = allCards.length - cardsWithSet;
+      final cardsWithoutSet = filtered.length - cardsWithSet;
 
       final conditionGroups = <String, int>{};
-      for (final card in allCards) {
+      for (final card in filtered) {
         final condition = (card['condition'] ?? 'Onbekend').toString();
         final quantity = (card['quantity'] as num?)?.toInt() ?? 1;
         conditionGroups[condition] = (conditionGroups[condition] ?? 0) + quantity;
       }
       final sortedConditions = conditionGroups.entries.toList()
         ..sort((a, b) => b.value.compareTo(a.value));
-      final topValuedCards = allCards.where((card) => card['price_eur'] is num).toList()
+      final topValuedCards = filtered.where((card) => card['price_eur'] is num).toList()
         ..sort((a, b) {
           final aValue = (a['price_eur'] as num).toDouble() * ((a['quantity'] as num?)?.toInt() ?? 1);
           final bValue = (b['price_eur'] as num).toDouble() * ((b['quantity'] as num?)?.toInt() ?? 1);
@@ -1156,8 +1156,8 @@ class _PortfolioPageState extends State<_PortfolioPage> {
           const SizedBox(height: 8),
           if (games.isEmpty)
             const Text('Je collectie is nog leeg. Scan een kaart en voeg hem toe om je waardeoverzicht op te bouwen.', style: TextStyle(color: muted, height: 1.5))
-          else ...games.where((g) => _gameFilter == 'Alle' || g == _gameFilter).map((game) {
-            final rows = allCards.where((c) => (c['game'] ?? '').toString() == game).toList();
+          else ...filtered.map((c) => (c['game'] ?? '').toString()).where((g) => g.isNotEmpty).toSet().toList()..sort().map((game) {
+            final rows = filtered.where((c) => (c['game'] ?? '').toString() == game).toList();
             final value = rows.fold<double>(0, (sum, c) => sum + ((c['price_eur'] as num?)?.toDouble() ?? 0) * ((c['quantity'] as num?)?.toInt() ?? 1));
             final count = rows.fold<int>(0, (sum, c) => sum + ((c['quantity'] as num?)?.toInt() ?? 1));
             final unknown = rows.where((c) => c['price_eur'] == null).length;
