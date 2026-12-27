@@ -28,6 +28,9 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
   String _recognizedText = '';
   String? _detectedCert;
   double? _detectedGrade;
+  String _searchQuery = '';
+  String _gameFilter = 'Alle TCGs';
+  String _sortMode = 'Nieuwste';
 
   @override
   void initState() {
@@ -377,6 +380,32 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
       future: _slabs,
       builder: (context, snapshot) {
         final slabs = snapshot.data ?? const <Map<String, dynamic>>[];
+        final games = ['Alle TCGs', ...{
+          for (final slab in slabs)
+            if ((slab['game'] ?? '').toString().trim().isNotEmpty)
+              slab['game'].toString().trim(),
+        }];
+        final visibleSlabs = slabs.where((slab) {
+          final query = _searchQuery.trim().toLowerCase();
+          final name = (slab['card_name'] ?? '').toString().toLowerCase();
+          final cert = (slab['cert_number'] ?? '').toString().toLowerCase();
+          final matchesSearch = query.isEmpty || name.contains(query) || cert.contains(query);
+          final matchesGame = _gameFilter == 'Alle TCGs' || slab['game']?.toString() == _gameFilter;
+          return matchesSearch && matchesGame;
+        }).toList();
+        if (_sortMode == 'Hoogste PSA-grade') {
+          visibleSlabs.sort((a, b) => (double.tryParse((b['grade'] ?? '').toString()) ?? 0)
+              .compareTo(double.tryParse((a['grade'] ?? '').toString()) ?? 0));
+        } else if (_sortMode == 'Laagste PSA-grade') {
+          visibleSlabs.sort((a, b) => (double.tryParse((a['grade'] ?? '').toString()) ?? 0)
+              .compareTo(double.tryParse((b['grade'] ?? '').toString()) ?? 0));
+        } else if (_sortMode == 'Hoogste waarde') {
+          visibleSlabs.sort((a, b) => (double.tryParse((b['estimated_value_eur'] ?? '').toString()) ?? -1)
+              .compareTo(double.tryParse((a['estimated_value_eur'] ?? '').toString()) ?? -1));
+        } else if (_sortMode == 'Laagste waarde') {
+          visibleSlabs.sort((a, b) => (double.tryParse((a['estimated_value_eur'] ?? '').toString()) ?? double.infinity)
+              .compareTo(double.tryParse((b['estimated_value_eur'] ?? '').toString()) ?? double.infinity));
+        }
         final totalEstimatedValue = slabs.fold<double>(0, (total, slab) {
           final parsed = double.tryParse((slab['estimated_value_eur'] ?? '').toString());
           return total + (parsed ?? 0);
@@ -446,6 +475,43 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                 ]),
               ),
               const SizedBox(height: 16),
+              TextField(
+                onChanged: (value) => setState(() => _searchQuery = value),
+                decoration: InputDecoration(
+                  hintText: 'Zoek kaartnaam of PSA-certificaatnummer',
+                  prefixIcon: const Icon(Icons.search),
+                  filled: true,
+                  fillColor: _psaPanel,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: _psaLine)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: _psaLine)),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(child: DropdownButtonFormField<String>(
+                  value: games.contains(_gameFilter) ? _gameFilter : 'Alle TCGs',
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'TCG-filter'),
+                  items: games.map((game) => DropdownMenuItem(value: game, child: Text(game,
+                    overflow: TextOverflow.ellipsis))).toList(),
+                  onChanged: (value) => setState(() => _gameFilter = value ?? 'Alle TCGs'),
+                )),
+                const SizedBox(width: 10),
+                Expanded(child: DropdownButtonFormField<String>(
+                  value: _sortMode,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Sorteren'),
+                  items: const [
+                    'Nieuwste', 'Hoogste PSA-grade', 'Laagste PSA-grade',
+                    'Hoogste waarde', 'Laagste waarde',
+                  ].map((mode) => DropdownMenuItem(value: mode, child: Text(mode,
+                    overflow: TextOverflow.ellipsis))).toList(),
+                  onChanged: (value) => setState(() => _sortMode = value ?? 'Nieuwste'),
+                )),
+              ]),
+              const SizedBox(height: 12),
               if (snapshot.connectionState == ConnectionState.waiting)
                 const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
               else if (snapshot.hasError)
@@ -463,8 +529,14 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                       textAlign: TextAlign.center, style: TextStyle(color: _psaMuted, height: 1.45)),
                   ]),
                 )
+              else if (visibleSlabs.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: Text('Geen PSA-slabs gevonden met deze zoekopdracht of filter.',
+                    textAlign: TextAlign.center, style: TextStyle(color: _psaMuted))),
+                )
               else
-                ...slabs.map((slab) => Padding(
+                ...visibleSlabs.map((slab) => Padding(
                   padding: const EdgeInsets.only(bottom: 11),
                   child: Container(
                     decoration: BoxDecoration(color: _psaPanel, borderRadius: BorderRadius.circular(16), border: Border.all(color: _psaLine)),
