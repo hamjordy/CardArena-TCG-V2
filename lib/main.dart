@@ -1536,6 +1536,7 @@ class _WishlistPage extends StatefulWidget {
 class _WishlistPageState extends State<_WishlistPage> {
   String _searchQuery = '';
   String _gameFilter = 'Alle';
+  String _sortOrder = 'Naam A-Z';
   late Future<List<Map<String, dynamic>>> _wishlist;
   String _euro(double value) => NumberFormat.currency(locale: 'nl_NL', symbol: '€').format(value);
   final _repository = CollectionRepository();
@@ -1632,6 +1633,24 @@ class _WishlistPageState extends State<_WishlistPage> {
         return (_gameFilter == 'Alle' || game == _gameFilter) &&
             (query.isEmpty || searchable.contains(query));
       }).toList();
+      visibleCards.sort((a, b) {
+        final nameA = (a['name'] ?? '').toString().toLowerCase();
+        final nameB = (b['name'] ?? '').toString().toLowerCase();
+        final priceA = (a['target_price_eur'] as num?)?.toDouble();
+        final priceB = (b['target_price_eur'] as num?)?.toDouble();
+        switch (_sortOrder) {
+          case 'Doelprijs laag-hoog':
+            if (priceA == null) return priceB == null ? nameA.compareTo(nameB) : 1;
+            if (priceB == null) return -1;
+            return priceA.compareTo(priceB);
+          case 'Doelprijs hoog-laag':
+            if (priceA == null) return priceB == null ? nameA.compareTo(nameB) : 1;
+            if (priceB == null) return -1;
+            return priceB.compareTo(priceA);
+          default:
+            return nameA.compareTo(nameB);
+        }
+      });
       return RefreshIndicator(
         onRefresh: _refresh,
         child: ListView(padding: const EdgeInsets.all(20), children: [
@@ -1658,6 +1677,15 @@ class _WishlistPageState extends State<_WishlistPage> {
               child: Text(game == 'Alle' ? 'Alle TCG’s' : game),
             )).toList(),
             onChanged: (value) => setState(() => _gameFilter = value ?? 'Alle'),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            value: _sortOrder,
+            decoration: const InputDecoration(labelText: 'Sorteren op', isDense: true),
+            items: const ['Naam A-Z', 'Doelprijs laag-hoog', 'Doelprijs hoog-laag']
+                .map((order) => DropdownMenuItem(value: order, child: Text(order)))
+                .toList(),
+            onChanged: (value) => setState(() => _sortOrder = value ?? 'Naam A-Z'),
           ),
           const SizedBox(height: 16),
           if (cards.isEmpty) const Text('Je wishlist is nog leeg. Scan een kaart en voeg hem toe via de scanner.', style: TextStyle(color: muted, height: 1.5))
