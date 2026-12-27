@@ -163,7 +163,7 @@ class _CatalogHomeState extends State<_CatalogHome> {
     builder: (context) => SafeArea(child: Padding(padding: const EdgeInsets.all(20), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('Game', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
       const SizedBox(height: 18),
-      for (final name in ['Pokémon', 'One Piece', 'Lorcana'])
+      for (final name in ['Pokémon', 'One Piece', 'Lorcana', 'Yu-Gi-Oh!', 'Magic: The Gathering'])
         Padding(padding: const EdgeInsets.only(bottom: 10), child: ListTile(
           tileColor: game == name ? blue : panel2, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
           leading: const Icon(Icons.style_outlined), title: Text(name),
