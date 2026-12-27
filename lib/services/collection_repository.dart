@@ -191,6 +191,15 @@ class CollectionRepository {
     }).eq('id', binderCardId).select('id').single();
   }
 
+  Future<void> updateWishlistPriceData(
+    String wishlistCardId,
+    Map<String, dynamic> cardData,
+  ) async {
+    await _client.from('wishlist_cards').update({
+      'card_data': cardData,
+    }).eq('id', wishlistCardId).eq('user_id', _userId);
+  }
+
   Future<void> updateWishlistTargetPrice(String wishlistCardId, double? targetPriceEur) async {
     await _client.from('wishlist_cards').update({
       'target_price_eur': targetPriceEur,
