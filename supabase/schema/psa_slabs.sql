@@ -40,3 +40,24 @@ create policy "Users can delete their own PSA slabs"
   on public.psa_slabs for delete to authenticated using ((select auth.uid()) = user_id);
 
 grant select, insert, update, delete on public.psa_slabs to authenticated;
+
+-- Private storage for PSA label/slab photos.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('psa-slab-photos', 'psa-slab-photos', false, 8388608, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = false, file_size_limit = 8388608,
+  allowed_mime_types = array['image/jpeg','image/png','image/webp'];
+
+-- Storage policies are scoped to the first folder segment (the authenticated user UUID).
+create policy "Users can view own PSA slab photos"
+  on storage.objects for select to authenticated
+  using (bucket_id = 'psa-slab-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "Users can upload own PSA slab photos"
+  on storage.objects for insert to authenticated
+  with check (bucket_id = 'psa-slab-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "Users can update own PSA slab photos"
+  on storage.objects for update to authenticated
+  using (bucket_id = 'psa-slab-photos' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'psa-slab-photos' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "Users can delete own PSA slab photos"
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'psa-slab-photos' and (storage.foldername(name))[1] = auth.uid()::text);
