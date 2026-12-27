@@ -1931,11 +1931,15 @@ class _PortfolioPageState extends State<_PortfolioPage> {
               final current = card['price_eur'];
               if (oldValue is! num || current is! num) return null;
               final difference = current.toDouble() - oldValue.toDouble();
+              final percent = oldValue.toDouble() > 0
+                  ? difference / oldValue.toDouble() * 100
+                  : null;
               return <String, dynamic>{
                 'name': (card['name'] ?? card['card_name'] ?? 'Onbekende kaart').toString(),
                 'old': oldValue.toDouble(),
                 'current': current.toDouble(),
                 'difference': difference,
+                'percent': percent,
               };
             }).whereType<Map<String, dynamic>>().toList()
               ..sort((a, b) => (b['difference'] as double).abs()
@@ -1960,7 +1964,11 @@ class _PortfolioPageState extends State<_PortfolioPage> {
                     Text(movement['name'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
                     Text('${_euro(movement['old'] as double)} → ${_euro(movement['current'] as double)}', style: const TextStyle(color: muted, fontSize: 11)),
                   ])),
-                  Text('${up ? '+' : ''}${_euro(difference)}', style: TextStyle(color: up ? Colors.greenAccent : Colors.redAccent, fontWeight: FontWeight.w800)),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Text('${up ? '+' : ''}${_euro(difference)}', style: TextStyle(color: up ? Colors.greenAccent : Colors.redAccent, fontWeight: FontWeight.w800)),
+                    if (movement['percent'] is num)
+                      Text('${up ? '+' : ''}${(movement['percent'] as num).toStringAsFixed(1).replaceAll('.', ',')}%', style: TextStyle(color: up ? Colors.greenAccent : Colors.redAccent, fontSize: 11)),
+                  ]),
                 ]),
               );
             }).toList());
