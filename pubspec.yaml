@@ -15,6 +15,7 @@ dependencies:
   http: ^1.6.0
   http_parser: ^4.1.2
   image_picker: ^1.2.4
+  google_mlkit_text_recognition: ^1.0.3
   url_launcher: ^6.3.2
   shared_preferences: ^2.5.4
   supabase_flutter: ^2.10.3
