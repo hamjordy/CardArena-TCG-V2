@@ -51,11 +51,23 @@ class CollectionRepository {
     });
   }
 
-  Future<void> updateCollectionCard(String cardId, {required int quantity, required String condition}) async {
+  Future<void> updateCollectionCard({
+    required String cardId,
+    required int quantity,
+    required String condition,
+    String? language,
+    String? variant,
+    String? setName,
+    String? cardNumber,
+  }) async {
     if (quantity < 1) throw ArgumentError('Aantal moet minimaal 1 zijn.');
     await _client.from('collection_cards').update({
       'quantity': quantity,
       'condition': condition,
+      'language': language,
+      'variant': variant,
+      'set_name': setName,
+      'card_number': cardNumber,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }).eq('id', cardId).eq('user_id', _userId).select('id').single();
   }
