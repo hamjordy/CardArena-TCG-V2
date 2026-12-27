@@ -34,6 +34,40 @@ class CollectionRepository {
     String? priceObservedAt,
     required Map<String, dynamic> cardData,
   }) async {
+    // An identical printing becomes another copy. Language and finish remain
+    // part of the identity, so different versions are stored separately.
+    final rows = await _client.from('collection_cards')
+        .select('id, quantity, language, variant, condition')
+        .eq('user_id', _userId)
+        .eq('valo_card_id', valoCardId);
+    final matches = List<Map<String, dynamic>>.from(rows).where((row) =>
+      (row['language'] ?? '').toString().trim().toLowerCase() ==
+          (language ?? '').trim().toLowerCase() &&
+      (row['variant'] ?? '').toString().trim().toLowerCase() ==
+          (variant ?? '').trim().toLowerCase() &&
+      (row['condition'] ?? 'Near Mint').toString().trim().toLowerCase() ==
+          'near mint'
+    ).toList();
+
+    if (matches.isNotEmpty) {
+      final existing = matches.first;
+      final quantity = (existing['quantity'] as num?)?.toInt() ?? 1;
+      await _client.from('collection_cards').update({
+        'quantity': quantity + 1,
+        'game': game,
+        'name': name,
+        'set_name': setName,
+        'card_number': cardNumber,
+        'image_url': imageUrl,
+        'price_eur': priceEur,
+        'price_source': priceSource,
+        'price_observed_at': priceObservedAt,
+        'card_data': cardData,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', existing['id'].toString()).eq('user_id', _userId);
+      return;
+    }
+
     await _client.from('collection_cards').insert({
       'user_id': _userId,
       'valo_card_id': valoCardId,
