@@ -713,6 +713,61 @@ class _PortfolioPageState extends State<_PortfolioPage> {
   }
 
   String _euro(double value) => NumberFormat.currency(locale: 'nl_NL', symbol: '€').format(value);
+  Future<void> _showCardDetails(Map<String, dynamic> card) async {
+    final quantity = (card['quantity'] as num?)?.toInt() ?? 1;
+    final unitPrice = (card['price_eur'] as num?)?.toDouble();
+    final imageUrl = (card['image_url'] ?? '').toString();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panel,
+        title: Text((card['name'] ?? 'Onbekende kaart').toString()),
+        content: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (imageUrl.startsWith('https://'))
+              Center(child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(imageUrl, height: 220, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const SizedBox(height: 90, child: Icon(Icons.style, size: 48, color: muted))),
+              )),
+            const SizedBox(height: 14),
+            _detailRow('TCG', _gameLabel((card['game'] ?? '').toString())),
+            _detailRow('Set', (card['set_name'] ?? 'Onbekend').toString()),
+            _detailRow('Kaartnummer', (card['card_number'] ?? 'Onbekend').toString()),
+            _detailRow('Taal', (card['language'] ?? 'Niet opgegeven').toString()),
+            _detailRow('Uitvoering', (card['variant'] ?? 'Standaard / niet opgegeven').toString()),
+            _detailRow('Conditie', (card['condition'] ?? 'Near Mint').toString()),
+            _detailRow('Aantal', quantity.toString()),
+            _detailRow('Prijs per kaart', unitPrice == null ? 'Onbekend' : _euro(unitPrice)),
+            _detailRow('Totale opgeslagen waarde', unitPrice == null ? 'Onbekend' : _euro(unitPrice * quantity)),
+            _detailRow('Prijsbron', (card['price_source'] ?? 'Onbekend').toString()),
+            _detailRow('Prijsdatum', (card['price_observed_at'] ?? 'Onbekend').toString()),
+            const SizedBox(height: 8),
+            const Text('Waarde is gebaseerd op de laatst opgeslagen Valo.Data-notering en is geen gegarandeerde verkoopprijs.',
+              style: TextStyle(color: muted, fontSize: 11, height: 1.4)),
+          ],
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Sluiten')),
+          FilledButton(onPressed: () {
+            Navigator.pop(dialogContext);
+            _editCollectionCard(card);
+          }, child: const Text('Gegevens wijzigen')),
+        ],
+      ),
+    );
+  }
+
+  Widget _detailRow(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(width: 112, child: Text(label, style: const TextStyle(color: muted, fontSize: 12))),
+      Expanded(child: Text(value, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+    ]),
+  );
+
   Future<void> _editCollectionCard(Map<String, dynamic> card) async {
     final quantityController = TextEditingController(text: ((card['quantity'] as num?)?.toInt() ?? 1).toString());
     final languageController = TextEditingController(text: (card['language'] ?? '').toString());
@@ -1196,7 +1251,10 @@ class _PortfolioPageState extends State<_PortfolioPage> {
           if (filtered.isNotEmpty) ...[
             Text('Kaarten in je collectie (${filtered.length})', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
-            ...filtered.map((card) => Container(
+            ...filtered.map((card) => InkWell(
+              onTap: () => _showCardDetails(card),
+              borderRadius: BorderRadius.circular(15),
+              child: Container(
               margin: const EdgeInsets.only(bottom: 10), padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: line)),
               child: Row(children: [
@@ -1236,6 +1294,7 @@ class _PortfolioPageState extends State<_PortfolioPage> {
                   ),
                 ]),
               ]),
+            )),
             )),
           ],
           if (filtered.isEmpty && allCards.isNotEmpty)
