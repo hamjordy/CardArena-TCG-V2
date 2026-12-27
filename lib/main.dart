@@ -2088,6 +2088,45 @@ class _WishlistPageState extends State<_WishlistPage> {
     ));
   }
 
+  String _wishlistCsvCell(Object? value) {
+    var text = value?.toString() ?? '';
+    if (text.startsWith(RegExp(r'^[=+@\\-]'))) text = "'"+text;
+    return '"'+text.replaceAll('"', '""')+'"';
+  }
+
+  Future<void> _copyWishlistCsv(List<Map<String, dynamic>> cards) async {
+    const headers = [
+      'Kaartnaam', 'TCG', 'Set', 'Kaartnummer', 'Taal',
+      'Doelprijs (EUR)', 'Marktprijs (EUR)', 'Prijsbron', 'Prijs bijgewerkt op',
+    ];
+    final rows = <String>[headers.map(_wishlistCsvCell).join(';')];
+    for (final card in cards) {
+      final rawData = card['card_data'];
+      final data = rawData is Map ? Map<String, dynamic>.from(rawData) : <String, dynamic>{};
+      final live = _liveWishlistPrices[card['id'].toString()];
+      final cached = data['price_eur'];
+      final market = live ?? (cached is num ? cached.toDouble() : null);
+      final target = card['target_price_eur'];
+      final values = [
+        card['name'],
+        card['game'],
+        card['set_name'],
+        card['card_number'],
+        card['language'],
+        target is num ? target.toStringAsFixed(2) : '',
+        market?.toStringAsFixed(2) ?? '',
+        data['price_source'],
+        data['price_observed_at'],
+      ];
+      rows.add(values.map(_wishlistCsvCell).join(';'));
+    }
+    await Clipboard.setData(ClipboardData(text: '\\uFEFF'+rows.join('\\r\\n')));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('CSV van ${cards.length} wishlistkaarten gekopieerd. Plak deze in Excel of Google Sheets.'),
+    ));
+  }
+
   String _wishlistPriceLabel(Map<String, dynamic> card) {
     final rawData = card['card_data'];
     final cached = rawData is Map ? rawData['price_eur'] : null;
@@ -2232,6 +2271,12 @@ class _WishlistPageState extends State<_WishlistPage> {
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.currency_exchange),
             label: Text(_priceRefreshBusy ? 'Prijzen controleren…' : 'Ververs alle marktprijzen'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: visibleCards.isEmpty ? null : () => _copyWishlistCsv(visibleCards),
+            icon: const Icon(Icons.file_download_outlined),
+            label: const Text('Exporteer gefilterde wishlist als CSV'),
           ),
           const SizedBox(height: 14),
           TextField(
