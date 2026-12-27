@@ -214,7 +214,9 @@ class _CatalogHomeState extends State<_CatalogHome> {
   final _collection = CollectionRepository();
   List<Map<String, dynamic>> _searchResults = [];
   bool _searchBusy = false;
+  bool _loadingMore = false;
   String? _searchError;
+  String? _nextCursor;
   bool _hasSearched = false;
 
   static const _gameIds = {
@@ -231,20 +233,74 @@ class _CatalogHomeState extends State<_CatalogHome> {
       setState(() { _searchError = 'Typ minimaal 2 tekens om te zoeken.'; _hasSearched = false; });
       return;
     }
-    setState(() { _searchBusy = true; _searchError = null; _hasSearched = true; });
+    setState(() {
+      _searchBusy = true;
+      _searchError = null;
+      _hasSearched = true;
+      _nextCursor = null;
+      _searchResults = [];
+    });
     try {
-      final response = await _valo.searchCards(game: _gameIds[game] ?? 'pokemon', query: query);
+      final response = await _valo.searchCards(
+        game: _gameIds[game] ?? 'pokemon',
+        query: query,
+        pageSize: 100,
+      );
       final raw = response['items'] ?? response['cards'] ?? response['results'];
       final rows = raw is List
           ? raw.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
           : <Map<String, dynamic>>[];
-      if (mounted) setState(() => _searchResults = rows);
+      if (mounted) {
+        setState(() {
+          _searchResults = rows;
+          _nextCursor = response['next_cursor']?.toString();
+          if (_nextCursor?.isEmpty == true) _nextCursor = null;
+        });
+      }
     } on ValoGatewayException catch (error) {
-      if (mounted) setState(() { _searchError = error.message; _searchResults = []; });
+      if (mounted) setState(() { _searchError = error.message; _searchResults = []; _nextCursor = null; });
     } catch (error) {
-      if (mounted) setState(() { _searchError = 'Zoeken is mislukt: $error'; _searchResults = []; });
+      if (mounted) setState(() { _searchError = 'Zoeken is mislukt: $error'; _searchResults = []; _nextCursor = null; });
     } finally {
       if (mounted) setState(() => _searchBusy = false);
+    }
+  }
+
+  Future<void> _loadMoreCatalog() async {
+    final cursor = _nextCursor;
+    if (cursor == null || cursor.isEmpty || _loadingMore || _searchBusy) return;
+    setState(() { _loadingMore = true; _searchError = null; });
+    try {
+      final response = await _valo.searchCards(
+        game: _gameIds[game] ?? 'pokemon',
+        query: search.text.trim(),
+        pageSize: 100,
+        cursor: cursor,
+      );
+      final raw = response['items'] ?? response['cards'] ?? response['results'];
+      final rows = raw is List
+          ? raw.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+          : <Map<String, dynamic>>[];
+      if (mounted) {
+        final knownIds = _searchResults
+            .map((item) => (item['card_id'] ?? item['id']).toString())
+            .toSet();
+        setState(() {
+          _searchResults = [
+            ..._searchResults,
+            ...rows.where((item) =>
+                !knownIds.contains((item['card_id'] ?? item['id']).toString())),
+          ];
+          _nextCursor = response['next_cursor']?.toString();
+          if (_nextCursor?.isEmpty == true) _nextCursor = null;
+        });
+      }
+    } on ValoGatewayException catch (error) {
+      if (mounted) setState(() => _searchError = error.message);
+    } catch (error) {
+      if (mounted) setState(() => _searchError = 'Meer resultaten laden mislukt: $error');
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
     }
   }
 
@@ -305,7 +361,12 @@ class _CatalogHomeState extends State<_CatalogHome> {
               title: Text(name),
               trailing: game == name ? const Icon(Icons.check_circle, color: gold) : null,
               onTap: () {
-                setState(() { game = name; _searchResults = []; _hasSearched = false; });
+                setState(() {
+                  game = name;
+                  _searchResults = [];
+                  _nextCursor = null;
+                  _hasSearched = false;
+                });
                 Navigator.pop(sheetContext);
               },
             ),
@@ -371,7 +432,21 @@ class _CatalogHomeState extends State<_CatalogHome> {
             trailing: IconButton(onPressed: () => _addCatalogCard(item), icon: const Icon(Icons.add_circle_outline, color: gold), tooltip: 'Toevoegen aan collectie'),
           ));
         }),
+        if (_nextCursor != null) Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: OutlinedButton.icon(
+            onPressed: _loadingMore ? null : _loadMoreCatalog,
+            icon: _loadingMore
+                ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.expand_more),
+            label: Text(_loadingMore ? 'Resultaten laden…' : 'Meer resultaten laden'),
+          ),
+        ),
       ],
+      if (_searchError != null && _hasSearched) Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(_searchError!, style: const TextStyle(color: Colors.redAccent)),
+      ),
       const SizedBox(height: 26),
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         const Text('Alle sets', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
