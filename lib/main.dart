@@ -1174,15 +1174,22 @@ class _PortfolioPageState extends State<_PortfolioPage> {
     ));
   }
 
-  Future<void> _refreshCollectionPrices(List<Map<String, dynamic>> cards) async {
-    if (_priceRefreshBusy || cards.isEmpty) return;
+  Future<void> _refreshCollectionPrices(
+    List<Map<String, dynamic>> cards, {bool onlyMissing = false}) async {
+    final targets = onlyMissing ? cards.where((card) {
+      final direct = card['price_eur'];
+      final rawData = card['card_data'];
+      final cached = rawData is Map ? rawData['price_eur'] : null;
+      return direct is! num && cached is! num;
+    }).toList() : cards;
+    if (_priceRefreshBusy || targets.isEmpty) return;
     setState(() => _priceRefreshBusy = true);
     var updated = 0;
     var unavailable = 0;
     final repository = CollectionRepository();
     final valo = ValoGatewayClient();
     try {
-      for (final card in cards) {
+      for (final card in targets) {
         try {
           final priced = await _cardWithValoPrice(valo, card);
           final price = priced['price_eur'];
@@ -1206,7 +1213,7 @@ class _PortfolioPageState extends State<_PortfolioPage> {
       await _refresh();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(updated.toString() + ' van ' + cards.length.toString() +
+          content: Text(updated.toString() + ' van ' + targets.length.toString() +
               ' collectiekaarten bijgewerkt; ' + unavailable.toString() +
               ' zonder nieuwe EUR-prijs of niet bijgewerkt.'),
         ));
@@ -1649,6 +1656,14 @@ class _PortfolioPageState extends State<_PortfolioPage> {
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.currency_exchange),
             label: Text(_priceRefreshBusy ? 'Collectieprijzen controleren…' : 'Ververs alle collectieprijzen'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _priceRefreshBusy || filtered.isEmpty
+                ? null
+                : () => _refreshCollectionPrices(filtered, onlyMissing: true),
+            icon: const Icon(Icons.price_check_outlined),
+            label: const Text('Ververs alleen ontbrekende prijzen'),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
