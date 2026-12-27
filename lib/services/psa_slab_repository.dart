@@ -13,6 +13,14 @@ class PsaSlabRepository {
     return id;
   }
 
+  Future<List<Map<String, dynamic>>> getCollectionCards() async {
+    final rows = await _client.from('collection_cards')
+        .select('id, name, game, set_name, card_number, language')
+        .eq('user_id', _userId)
+        .order('name');
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
   Future<List<Map<String, dynamic>>> getSlabs() async {
     final rows = await _client.from('psa_slabs').select().eq('user_id', _userId).order('created_at', ascending: false);
     final slabs = List<Map<String, dynamic>>.from(rows);
@@ -39,6 +47,7 @@ class PsaSlabRepository {
     String? yearLabel,
     Map<String, dynamic> recognitionData = const {},
     String? slabPhotoPath,
+    String? collectionCardId,
   }) async {
     final cert = certNumber?.trim();
     if (cert != null && cert.isNotEmpty) {
@@ -74,6 +83,7 @@ class PsaSlabRepository {
       'year_label': _emptyToNull(yearLabel),
       'recognition_data': recognitionData,
       'slab_image_url': storedPhotoPath,
+      'collection_card_id': collectionCardId,
     });
     } catch (_) {
       if (storedPhotoPath != null) {
