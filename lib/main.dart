@@ -681,6 +681,8 @@ class _PortfolioPage extends StatefulWidget {
 class _PortfolioPageState extends State<_PortfolioPage> {
   late Future<List<Map<String, dynamic>>> _cardsFuture;
   String _gameFilter = 'Alle';
+  String _setFilter = 'Alle';
+  String _languageFilter = 'Alle';
   String _searchQuery = '';
   String _sortOrder = 'recent';
 
@@ -805,11 +807,25 @@ class _PortfolioPageState extends State<_PortfolioPage> {
         ...allCards.map((c) => (c['game'] ?? '').toString().trim().toLowerCase()).where((g) => g.isNotEmpty),
       }.toList()..sort();
       final query = _searchQuery.trim().toLowerCase();
+      final availableSets = allCards
+          .where((card) => _gameFilter == 'Alle' || (card['game'] ?? '').toString() == _gameFilter)
+          .map((card) => (card['set_name'] ?? '').toString().trim())
+          .where((value) => value.isNotEmpty).toSet().toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      final availableLanguages = allCards
+          .where((card) => _gameFilter == 'Alle' || (card['game'] ?? '').toString() == _gameFilter)
+          .map((card) => (card['language'] ?? '').toString().trim())
+          .where((value) => value.isNotEmpty).toSet().toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
       final filtered = allCards.where((card) {
         final gameMatches = _gameFilter == 'Alle' || (card['game'] ?? '').toString() == _gameFilter;
+        final cardSet = (card['set_name'] ?? '').toString().trim();
+        final cardLanguage = (card['language'] ?? '').toString().trim();
+        final setMatches = _setFilter == 'Alle' || cardSet.toLowerCase() == _setFilter.toLowerCase();
+        final languageMatches = _languageFilter == 'Alle' || cardLanguage.toLowerCase() == _languageFilter.toLowerCase();
         final searchable = [card['name'], card['set_name'], card['card_number'], card['language'], card['variant'], card['game']]
             .where((value) => value != null).join(' ').toLowerCase();
-        return gameMatches && (query.isEmpty || searchable.contains(query));
+        return gameMatches && setMatches && languageMatches && (query.isEmpty || searchable.contains(query));
       }).toList();
       filtered.sort((a, b) {
         switch (_sortOrder) {
@@ -889,7 +905,31 @@ class _PortfolioPageState extends State<_PortfolioPage> {
               const DropdownMenuItem(value: 'Alle', child: Text('Alle TCG’s')),
               ...games.map((game) => DropdownMenuItem(value: game, child: Text(_gameLabel(game)))),
             ],
-            onChanged: (value) => setState(() => _gameFilter = value ?? 'Alle'),
+            onChanged: (value) => setState(() {
+              _gameFilter = value ?? 'Alle';
+              _setFilter = 'Alle';
+              _languageFilter = 'Alle';
+            }),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: availableSets.contains(_setFilter) ? _setFilter : 'Alle',
+            decoration: const InputDecoration(labelText: 'Filter op set', filled: true),
+            items: [
+              const DropdownMenuItem(value: 'Alle', child: Text('Alle sets')),
+              ...availableSets.map((setName) => DropdownMenuItem(value: setName, child: Text(setName, overflow: TextOverflow.ellipsis))),
+            ],
+            onChanged: (value) => setState(() => _setFilter = value ?? 'Alle'),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: availableLanguages.contains(_languageFilter) ? _languageFilter : 'Alle',
+            decoration: const InputDecoration(labelText: 'Filter op taal', filled: true),
+            items: [
+              const DropdownMenuItem(value: 'Alle', child: Text('Alle talen')),
+              ...availableLanguages.map((language) => DropdownMenuItem(value: language, child: Text(language))),
+            ],
+            onChanged: (value) => setState(() => _languageFilter = value ?? 'Alle'),
           ),
           const SizedBox(height: 12),
           TextField(
