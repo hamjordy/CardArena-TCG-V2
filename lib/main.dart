@@ -377,13 +377,59 @@ class _ScannerPageState extends State<_ScannerPage> {
   }
 
   String? _metadataText(List<dynamic> values) {
-    for (final value in values) {
-      if (value is Map) {
-        final nested = value['name'] ?? value['label'] ?? value['value'] ?? value['code'];
-        if (nested != null && nested.toString().trim().isNotEmpty) return nested.toString().trim();
-      } else if (value != null && value.toString().trim().isNotEmpty) {
-        return value.toString().trim();
+    dynamic decode(dynamic value) {
+      if (value is String) {
+        final text = value.trim();
+        if ((text.startsWith('{') && text.endsWith('}')) ||
+            (text.startsWith('[') && text.endsWith(']'))) {
+          try { return jsonDecode(text); } catch (_) {}
+        }
       }
+      return value;
+    }
+
+    String? extract(dynamic value, [int depth = 0]) {
+      if (value == null || depth > 7) return null;
+      value = decode(value);
+      if (value is Map) {
+        for (final key in const ['name', 'label', 'value', 'code', 'title']) {
+          final candidate = value[key];
+          if (candidate != null && candidate is! Map && candidate is! List &&
+              candidate.toString().trim().isNotEmpty) {
+            return candidate.toString().trim();
+          }
+        }
+        // Check common metadata keys before recursively walking Valo envelopes.
+        for (final key in const [
+          'set_name', 'edition', 'edition_name', 'set', 'expansion',
+          'card_number', 'number', 'collector_number', 'collectorNumber',
+          'language', 'lang', 'locale', 'variant', 'finish', 'printing',
+          'rarity_variant',
+        ]) {
+          if (value.containsKey(key)) {
+            final found = extract(value[key], depth + 1);
+            if (found != null) return found;
+          }
+        }
+        for (final nested in value.values) {
+          final found = extract(nested, depth + 1);
+          if (found != null) return found;
+        }
+      } else if (value is List) {
+        for (final nested in value) {
+          final found = extract(nested, depth + 1);
+          if (found != null) return found;
+        }
+      } else if (value is String || value is num) {
+        final text = value.toString().trim();
+        if (text.isNotEmpty) return text;
+      }
+      return null;
+    }
+
+    for (final value in values) {
+      final found = extract(value);
+      if (found != null) return found;
     }
     return null;
   }
@@ -400,12 +446,25 @@ class _ScannerPageState extends State<_ScannerPage> {
       return;
     }
     final edition = _metadataText([
-      card['edition'], card['edition_name'], card['set_name'], card['set'],
-      candidate['edition'], candidate['edition_name'], candidate['set_name'], candidate['set'],
+      card['edition'], card['edition_name'], card['set_name'], card['set'], card['expansion'],
+      candidate['edition'], candidate['edition_name'], candidate['set_name'], candidate['set'], candidate['expansion'],
+      candidate['metadata'], candidate['data'], candidate,
     ]);
-    final cardNumber = _metadataText([card['number'], card['card_number'], card['collector_number'], candidate['number'], candidate['card_number']]);
-    final language = _metadataText([card['language'], card['lang'], candidate['language'], candidate['lang']]) ?? (_language.isEmpty ? null : _language);
-    final variant = _metadataText([card['finish'], card['variant'], card['printing'], candidate['finish'], candidate['variant'], candidate['printing']]);
+    final cardNumber = _metadataText([
+      card['number'], card['card_number'], card['collector_number'], card['collectorNumber'],
+      candidate['number'], candidate['card_number'], candidate['collector_number'],
+      candidate['metadata'], candidate['data'], candidate,
+    ]);
+    final language = _metadataText([
+      card['language'], card['lang'], card['locale'],
+      candidate['language'], candidate['lang'], candidate['locale'],
+      candidate['metadata'], candidate['data'], candidate,
+    ]) ?? (_language.isEmpty ? null : _language);
+    final variant = _metadataText([
+      card['finish'], card['variant'], card['printing'], card['rarity_variant'],
+      candidate['finish'], candidate['variant'], candidate['printing'], candidate['rarity_variant'],
+      candidate['metadata'], candidate['data'], candidate,
+    ]);
     final name = (card['name_en'] ?? card['name'] ?? candidate['name_en'] ?? candidate['name'] ?? 'Onbekende kaart').toString();
     final prices = _availablePrices;
     Map<String, dynamic>? chosenPrice;
