@@ -17,12 +17,14 @@ create table if not exists public.psa_slabs (
   price_source text,
   price_observed_at timestamptz,
   recognition_data jsonb not null default '{}'::jsonb,
+  collection_card_id uuid references public.collection_cards(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 create index if not exists psa_slabs_user_created_idx on public.psa_slabs (user_id, created_at desc);
 create index if not exists psa_slabs_user_game_idx on public.psa_slabs (user_id, game);
+create index if not exists psa_slabs_collection_card_idx on public.psa_slabs (collection_card_id) where collection_card_id is not null;
 create unique index if not exists psa_slabs_user_cert_unique
   on public.psa_slabs (user_id, lower(cert_number))
   where cert_number is not null and length(trim(cert_number)) > 0;
