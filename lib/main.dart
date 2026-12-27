@@ -863,6 +863,33 @@ class _PortfolioPageState extends State<_PortfolioPage> {
   }
 
   String _euro(double value) => NumberFormat.currency(locale: 'nl_NL', symbol: '€').format(value);
+  Future<void> _adjustCollectionQuantity(Map<String, dynamic> card, int delta) async {
+    final current = (card['quantity'] as num?)?.toInt() ?? 1;
+    final next = current + delta;
+    if (next < 1) return;
+    try {
+      await CollectionRepository().updateCollectionCard(
+        cardId: card['id'].toString(),
+        quantity: next,
+        condition: (card['condition'] ?? 'Near Mint').toString(),
+        language: (card['language'] ?? '').toString().trim().isEmpty ? null : card['language'].toString(),
+        variant: (card['variant'] ?? '').toString().trim().isEmpty ? null : card['variant'].toString(),
+        setName: (card['set_name'] ?? '').toString().trim().isEmpty ? null : card['set_name'].toString(),
+        cardNumber: (card['card_number'] ?? '').toString().trim().isEmpty ? null : card['card_number'].toString(),
+      );
+      await _refresh();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Aantal bijgewerkt: ${next} ${next == 1 ? 'exemplaar' : 'exemplaren'}.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Aantal aanpassen mislukt: $error')),
+      );
+    }
+  }
+
   Future<void> _showCardDetails(Map<String, dynamic> card) async {
     final quantity = (card['quantity'] as num?)?.toInt() ?? 1;
     final unitPrice = (card['price_eur'] as num?)?.toDouble();
@@ -901,6 +928,20 @@ class _PortfolioPageState extends State<_PortfolioPage> {
         )),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Sluiten')),
+          OutlinedButton(
+            onPressed: quantity <= 1 ? null : () {
+              Navigator.pop(dialogContext);
+              _adjustCollectionQuantity(card, -1);
+            },
+            child: const Text('−1'),
+          ),
+          OutlinedButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _adjustCollectionQuantity(card, 1);
+            },
+            child: const Text('+1'),
+          ),
           FilledButton(onPressed: () {
             Navigator.pop(dialogContext);
             _editCollectionCard(card);
