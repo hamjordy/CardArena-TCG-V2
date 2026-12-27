@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
@@ -1130,6 +1131,49 @@ class _PortfolioPageState extends State<_PortfolioPage> {
     await future;
   }
 
+  String _csvCell(Object? value) {
+    var text = value?.toString() ?? '';
+    if (text.startsWith(RegExp(r'^[=+@\\-]'))) text = "'"+text;
+    return '"'+text.replaceAll('"', '""')+'"';
+  }
+
+  Future<void> _copyCollectionCsv(List<Map<String, dynamic>> cards) async {
+    const headers = [
+      'Kaartnaam', 'TCG', 'Set', 'Kaartnummer', 'Taal', 'Uitvoering',
+      'Conditie', 'Aantal', 'Waarde per kaart (EUR)', 'Totale waarde (EUR)',
+      'Prijsbron', 'Prijs bijgewerkt op',
+    ];
+    final rows = <String>[headers.map(_csvCell).join(';')];
+    for (final card in cards) {
+      final rawPrice = card['price_eur'];
+      final price = rawPrice is num ? rawPrice.toDouble() : null;
+      final quantityValue = card['quantity'];
+      final quantity = quantityValue is num ? quantityValue.toInt() : 1;
+      final data = card['card_data'];
+      final sourceData = data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+      final values = [
+        card['name'] ?? card['card_name'],
+        _gameLabel(card['game']?.toString() ?? ''),
+        card['set_name'] ?? card['set'],
+        card['card_number'] ?? card['number'],
+        card['language'],
+        card['variant'] ?? card['finish'],
+        card['condition'],
+        quantity,
+        price?.toStringAsFixed(2) ?? '',
+        price == null ? '' : (price * quantity).toStringAsFixed(2),
+        card['price_source'] ?? sourceData['price_source'],
+        card['price_observed_at'] ?? sourceData['price_observed_at'],
+      ];
+      rows.add(values.map(_csvCell).join(';'));
+    }
+    await Clipboard.setData(ClipboardData(text: '\\uFEFF'+rows.join('\\r\\n')));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('CSV van ${cards.length} collectiekaarten gekopieerd. Plak deze in Excel of Google Sheets.'),
+    ));
+  }
+
   Future<void> _refreshCollectionPrices(List<Map<String, dynamic>> cards) async {
     if (_priceRefreshBusy || cards.isEmpty) return;
     setState(() => _priceRefreshBusy = true);
@@ -1577,6 +1621,12 @@ class _PortfolioPageState extends State<_PortfolioPage> {
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.currency_exchange),
             label: Text(_priceRefreshBusy ? 'Collectieprijzen controleren…' : 'Ververs alle collectieprijzen'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: filtered.isEmpty ? null : () => _copyCollectionCsv(filtered),
+            icon: const Icon(Icons.file_download_outlined),
+            label: const Text('Exporteer gefilterde collectie als CSV'),
           ),
           const SizedBox(height: 12),
           if (snapshot.connectionState == ConnectionState.waiting)
