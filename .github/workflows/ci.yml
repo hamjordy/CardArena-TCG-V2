@@ -118,8 +118,24 @@ jobs:
           echo "NDK installation failed after 3 attempts"
           exit 1
 
-      - name: Build debug APK
-        run: flutter build apk --debug -v
+      - name: Build debug APK with Maven Central retry
+        shell: bash
+        run: |
+          # Maven Central can temporarily rate-limit shared GitHub runners (HTTP 429).
+          # Retry the complete Gradle resolution/build with increasing backoff.
+          for attempt in 1 2 3 4; do
+            echo "Building debug APK (attempt ${attempt}/4)"
+            if flutter build apk --debug -v; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 20))
+              echo "Build failed; waiting ${delay}s before retry."
+              sleep "$delay"
+            fi
+          done
+          echo "Android build failed after 4 attempts."
+          exit 1
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
