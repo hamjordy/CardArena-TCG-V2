@@ -1295,6 +1295,7 @@ class _PortfolioPageState extends State<_PortfolioPage> {
                 ]),
               ]),
             )),
+            ),
           ],
           if (filtered.isEmpty && allCards.isNotEmpty)
             const Padding(padding: EdgeInsets.symmetric(vertical: 18), child: Text('Geen kaarten gevonden. Pas je zoekterm of filters aan.', style: TextStyle(color: muted))),
