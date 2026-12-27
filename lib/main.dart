@@ -375,6 +375,18 @@ class _ScannerPageState extends State<_ScannerPage> {
     }
   }
 
+  String? _metadataText(List<dynamic> values) {
+    for (final value in values) {
+      if (value is Map) {
+        final nested = value['name'] ?? value['label'] ?? value['value'] ?? value['code'];
+        if (nested != null && nested.toString().trim().isNotEmpty) return nested.toString().trim();
+      } else if (value != null && value.toString().trim().isNotEmpty) {
+        return value.toString().trim();
+      }
+    }
+    return null;
+  }
+
   Future<void> _saveSelectedCard() async {
     final candidate = _selectedCandidate;
     if (candidate == null || _savingCard) return;
@@ -386,9 +398,14 @@ class _ScannerPageState extends State<_ScannerPage> {
       setState(() => _error = 'Deze Valo-match heeft geen kaart-ID en kan niet worden opgeslagen.');
       return;
     }
-    final rawEdition = card['edition'];
-    final edition = rawEdition is Map ? rawEdition['name']?.toString() : rawEdition?.toString();
-    final name = (card['name_en'] ?? card['name'] ?? 'Onbekende kaart').toString();
+    final edition = _metadataText([
+      card['edition'], card['edition_name'], card['set_name'], card['set'],
+      candidate['edition'], candidate['edition_name'], candidate['set_name'], candidate['set'],
+    ]);
+    final cardNumber = _metadataText([card['number'], card['card_number'], card['collector_number'], candidate['number'], candidate['card_number']]);
+    final language = _metadataText([card['language'], card['lang'], candidate['language'], candidate['lang']]) ?? (_language.isEmpty ? null : _language);
+    final variant = _metadataText([card['finish'], card['variant'], card['printing'], candidate['finish'], candidate['variant'], candidate['printing']]);
+    final name = (card['name_en'] ?? card['name'] ?? candidate['name_en'] ?? candidate['name'] ?? 'Onbekende kaart').toString();
     final prices = _availablePrices;
     Map<String, dynamic>? chosenPrice;
     for (final price in prices) {
@@ -413,9 +430,9 @@ class _ScannerPageState extends State<_ScannerPage> {
         game: _game,
         name: name,
         setName: edition,
-        cardNumber: card['number']?.toString(),
-        language: card['language']?.toString() ?? (_language.isEmpty ? null : _language),
-        variant: card['finish']?.toString() ?? card['variant']?.toString(),
+        cardNumber: cardNumber,
+        language: language,
+        variant: variant,
         imageUrl: card['image_url']?.toString(),
         priceEur: amount,
         priceSource: chosenPrice?['source']?.toString(),
@@ -721,17 +738,30 @@ class _PortfolioPageState extends State<_PortfolioPage> {
     if (candidate is! Map) return null;
     final rawCard = candidate['card'];
     final card = rawCard is Map ? rawCard : candidate;
-    dynamic value;
-    switch (field) {
-      case 'set_name':
-        value = card['edition'];
-        if (value is Map) value = value['name'];
-        break;
-      case 'card_number': value = card['number']; break;
-      case 'variant': value = card['finish'] ?? card['variant']; break;
-      default: value = card[field];
+    dynamic pick(List<String> keys) {
+      for (final source in [card, candidate]) {
+        for (final key in keys) {
+          final value = source[key];
+          if (value != null && value.toString().trim().isNotEmpty) {
+            if (value is Map) {
+              final nested = value['name'] ?? value['label'] ?? value['value'] ?? value['code'];
+              if (nested != null && nested.toString().trim().isNotEmpty) return nested;
+            } else {
+              return value;
+            }
+          }
+        }
+      }
+      return null;
     }
-    return value;
+    switch (field) {
+      case 'set_name': return pick(['edition', 'edition_name', 'set_name', 'set']);
+      case 'card_number': return pick(['number', 'card_number', 'collector_number']);
+      case 'language': return pick(['language', 'lang']);
+      case 'variant': return pick(['finish', 'variant', 'printing']);
+      case 'condition': return row['condition'] ?? 'Near Mint';
+      default: return pick([field]);
+    }
   }
 
   String _storedText(Map<String, dynamic> row, String field, {String fallback = ''}) {
