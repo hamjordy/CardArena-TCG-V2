@@ -272,17 +272,28 @@ class _ScannerPageState extends State<_ScannerPage> {
     'Yu-Gi-Oh!': 'yugioh',
     'Magic: The Gathering': 'magic',
   };
-  final _languages = const {
-    'Automatisch': '',
-    'English': 'en',
-    'Français': 'fr',
-    '日本語': 'ja',
-    '中文': 'zh',
-    'Deutsch': 'de',
-    'Español': 'es',
-    'Italiano': 'it',
-    'Português': 'pt',
+  // Valo.Vision language coverage differs by TCG. Keep the picker honest:
+  // unsupported language/game combinations must not be sent to the scanner.
+  final _languagesByGame = const {
+    'pokemon': {
+      'Automatisch': '', 'English': 'en', 'Français': 'fr', '日本語': 'ja',
+      '中文': 'zh', 'Deutsch': 'de', 'Español': 'es', 'Italiano': 'it',
+    },
+    'onepiece': {
+      'Automatisch': '', 'English': 'en', 'Français': 'fr', '日本語': 'ja',
+    },
+    'lorcana': {
+      'Automatisch': '', 'English': 'en', 'Français': 'fr',
+    },
+    'yugioh': {
+      'Automatisch': '', 'English': 'en', 'Français': 'fr', '日本語': 'ja',
+    },
+    'magic': {
+      'Automatisch': '', 'English': 'en', 'Français': 'fr',
+    },
   };
+  Map<String, String> get _availableLanguages =>
+      _languagesByGame[_game] ?? const {'Automatisch': ''};
   String _game = 'pokemon';
   String _language = '';
   XFile? _photo;
@@ -498,13 +509,18 @@ class _ScannerPageState extends State<_ScannerPage> {
         value: _game,
         decoration: const InputDecoration(labelText: 'TCG', filled: true),
         items: _games.entries.map((e) => DropdownMenuItem(value: e.value, child: Text(e.key))).toList(),
-        onChanged: _busy ? null : (value) => setState(() { _game = value ?? _game; _result = null; _prices = null; }),
+        onChanged: _busy ? null : (value) => setState(() {
+          _game = value ?? _game;
+          if (!_availableLanguages.values.contains(_language)) _language = '';
+          _result = null;
+          _prices = null;
+        }),
       ),
       const SizedBox(height: 12),
       DropdownButtonFormField<String>(
         value: _language,
         decoration: const InputDecoration(labelText: 'Kaarttaal'),
-        items: _languages.entries.map((e) => DropdownMenuItem(value: e.value, child: Text(e.key))).toList(),
+        items: _availableLanguages.entries.map((e) => DropdownMenuItem(value: e.value, child: Text(e.key))).toList(),
         onChanged: _busy ? null : (value) => setState(() { _language = value ?? ''; _result = null; _prices = null; }),
       ),
       const SizedBox(height: 18),
