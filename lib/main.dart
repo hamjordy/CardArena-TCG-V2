@@ -683,6 +683,8 @@ class _PortfolioPageState extends State<_PortfolioPage> {
   String _gameFilter = 'Alle';
   String _setFilter = 'Alle';
   String _languageFilter = 'Alle';
+  String _variantFilter = 'Alle';
+  String _conditionFilter = 'Alle';
   String _searchQuery = '';
   String _sortOrder = 'recent';
 
@@ -847,15 +849,29 @@ class _PortfolioPageState extends State<_PortfolioPage> {
           .map((card) => (card['language'] ?? '').toString().trim())
           .where((value) => value.isNotEmpty).toSet().toList()
         ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      final availableVariants = allCards
+          .where((card) => _gameFilter == 'Alle' || (card['game'] ?? '').toString() == _gameFilter)
+          .map((card) => (card['variant'] ?? '').toString().trim())
+          .where((value) => value.isNotEmpty).toSet().toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      final availableConditions = allCards
+          .where((card) => _gameFilter == 'Alle' || (card['game'] ?? '').toString() == _gameFilter)
+          .map((card) => (card['condition'] ?? 'Near Mint').toString().trim())
+          .where((value) => value.isNotEmpty).toSet().toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
       final filtered = allCards.where((card) {
         final gameMatches = _gameFilter == 'Alle' || (card['game'] ?? '').toString() == _gameFilter;
         final cardSet = (card['set_name'] ?? '').toString().trim();
         final cardLanguage = (card['language'] ?? '').toString().trim();
         final setMatches = _setFilter == 'Alle' || cardSet.toLowerCase() == _setFilter.toLowerCase();
         final languageMatches = _languageFilter == 'Alle' || cardLanguage.toLowerCase() == _languageFilter.toLowerCase();
+        final cardVariant = (card['variant'] ?? '').toString().trim();
+        final cardCondition = (card['condition'] ?? 'Near Mint').toString().trim();
+        final variantMatches = _variantFilter == 'Alle' || cardVariant.toLowerCase() == _variantFilter.toLowerCase();
+        final conditionMatches = _conditionFilter == 'Alle' || cardCondition.toLowerCase() == _conditionFilter.toLowerCase();
         final searchable = [card['name'], card['set_name'], card['card_number'], card['language'], card['variant'], card['game']]
             .where((value) => value != null).join(' ').toLowerCase();
-        return gameMatches && setMatches && languageMatches && (query.isEmpty || searchable.contains(query));
+        return gameMatches && setMatches && languageMatches && variantMatches && conditionMatches && (query.isEmpty || searchable.contains(query));
       }).toList();
       filtered.sort((a, b) {
         switch (_sortOrder) {
@@ -939,6 +955,8 @@ class _PortfolioPageState extends State<_PortfolioPage> {
               _gameFilter = value ?? 'Alle';
               _setFilter = 'Alle';
               _languageFilter = 'Alle';
+              _variantFilter = 'Alle';
+              _conditionFilter = 'Alle';
             }),
           ),
           const SizedBox(height: 12),
@@ -960,6 +978,26 @@ class _PortfolioPageState extends State<_PortfolioPage> {
               ...availableLanguages.map((language) => DropdownMenuItem(value: language, child: Text(language))),
             ],
             onChanged: (value) => setState(() => _languageFilter = value ?? 'Alle'),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: availableVariants.contains(_variantFilter) ? _variantFilter : 'Alle',
+            decoration: const InputDecoration(labelText: 'Filter op uitvoering', filled: true),
+            items: [
+              const DropdownMenuItem(value: 'Alle', child: Text('Alle uitvoeringen')),
+              ...availableVariants.map((variant) => DropdownMenuItem(value: variant, child: Text(variant, overflow: TextOverflow.ellipsis))),
+            ],
+            onChanged: (value) => setState(() => _variantFilter = value ?? 'Alle'),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: availableConditions.contains(_conditionFilter) ? _conditionFilter : 'Alle',
+            decoration: const InputDecoration(labelText: 'Filter op conditie', filled: true),
+            items: [
+              const DropdownMenuItem(value: 'Alle', child: Text('Alle condities')),
+              ...availableConditions.map((condition) => DropdownMenuItem(value: condition, child: Text(condition))),
+            ],
+            onChanged: (value) => setState(() => _conditionFilter = value ?? 'Alle'),
           ),
           const SizedBox(height: 12),
           TextField(
