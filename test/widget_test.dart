@@ -33,7 +33,7 @@ void main() {
     for (final label in ['Alle', 'Kaarten', 'Sets', 'Sealed']) {
       expect(find.text(label), findsAtLeastNWidgets(1));
     }
-    expect(find.text('Zoek kaarten, sets, sealed...'), findsOneWidget);
+    expect(find.text('Zoek kaartnaam of kaartnummer…'), findsOneWidget);
     expect(find.text('Wedstrijden'), findsNothing);
     expect(find.text('Counter'), findsNothing);
     expect(find.text('Toernooien'), findsNothing);
