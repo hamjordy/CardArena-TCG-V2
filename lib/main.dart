@@ -330,7 +330,7 @@ class _CatalogHomeState extends State<_CatalogHome> {
     final setName = rawSet is Map ? (rawSet['name'] ?? rawSet['title'])?.toString() : rawSet?.toString();
     final rawNumber = item['number'] ?? item['card_number'] ?? item['collector_number'];
     try {
-      await _collection.addToWishlist(
+      final added = await _collection.addToWishlist(
         valoCardId: id,
         game: game,
         name: (item['name'] ?? item['title'] ?? 'Onbekende kaart').toString(),
@@ -340,7 +340,13 @@ class _CatalogHomeState extends State<_CatalogHome> {
         imageUrl: imageUrl,
         cardData: item,
       );
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kaart toegevoegd aan je wishlist.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(added
+              ? 'Kaart toegevoegd aan je wishlist.'
+              : 'Deze kaart staat al op je wishlist.'),
+        ));
+      }
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Toevoegen aan wishlist mislukt: $error')));
     }
