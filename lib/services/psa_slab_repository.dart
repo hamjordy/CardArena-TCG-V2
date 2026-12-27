@@ -98,6 +98,19 @@ class PsaSlabRepository {
     return trimmed == null || trimmed.isEmpty ? null : trimmed;
   }
 
+  Future<void> updateSlabValue({
+    required String id,
+    required double? valueEur,
+    required String? source,
+  }) async {
+    await _client.from('psa_slabs').update({
+      'estimated_value_eur': valueEur,
+      'price_source': _emptyToNull(source),
+      'price_observed_at': valueEur == null ? null : DateTime.now().toUtc().toIso8601String(),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', id).eq('user_id', _userId);
+  }
+
   Future<void> deleteSlab(String id) async {
     await _client.from('psa_slabs').delete().eq('id', id).eq('user_id', _userId);
   }
