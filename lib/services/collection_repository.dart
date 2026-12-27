@@ -85,6 +85,23 @@ class CollectionRepository {
     });
   }
 
+  Future<void> updateCollectionPriceData(
+    String cardId, {
+    required double priceEur,
+    String? priceSource,
+    String? priceMetric,
+    String? priceObservedAt,
+    required Map<String, dynamic> cardData,
+  }) async {
+    await _client.from('collection_cards').update({
+      'price_eur': priceEur,
+      'price_source': priceSource,
+      'price_observed_at': priceObservedAt,
+      'card_data': cardData,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', cardId).eq('user_id', _userId);
+  }
+
   Future<void> updateCollectionCard({
     required String cardId,
     required int quantity,
