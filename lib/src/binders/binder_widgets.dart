@@ -194,6 +194,7 @@ class _BindersPageState extends State<BindersPage> {
 Widget _buildBinderPage(
   List<Map<String, dynamic>> rows, {
   required int pageNumber,
+  required String game,
   required Future<void> Function(Map<String, dynamic>) onRemove,
   required Future<void> Function(Map<String, dynamic>) onMove,
 }) {
@@ -238,7 +239,7 @@ Widget _buildBinderPage(
             onTap: () => CardDetailView.show(
               context,
               {...card, 'game': card['game'] ?? card['tcg']},
-              game: _gameLabel(card['game']?.toString() ?? card['tcg']?.toString() ?? ''),
+              game: game,
             ),
             child: tile,
           )),
@@ -528,7 +529,7 @@ class _BinderDetailPageState extends State<_BinderDetailPage> {
           const SizedBox(height: 14),
           if (rows.isEmpty)
             const Padding(padding: EdgeInsets.only(bottom: 12), child: Text('Deze binder is nog leeg. Voeg kaarten toe vanuit je collectie.', textAlign: TextAlign.center, style: TextStyle(color: _binderMuted))),
-          _buildBinderPage(rows, pageNumber: visiblePage, onRemove: _removeCard, onMove: _moveCard),
+          _buildBinderPage(rows, pageNumber: visiblePage, game: _gameLabel(widget.binder['game']?.toString() ?? ''), onRemove: _removeCard, onMove: _moveCard),
         ]);
       },
     ),
