@@ -230,6 +230,8 @@ class _CatalogHomeState extends State<_CatalogHome> {
   List<Map<String, dynamic>> _ownedCards = [];
   bool _editionsBusy = false;
   String? _editionsError;
+  String _editionSearch = '';
+  String _editionSort = 'Naam A-Z';
 
   static const _fallbackGameIds = {
     'Pokémon': 'pokemon',
@@ -515,6 +517,28 @@ class _CatalogHomeState extends State<_CatalogHome> {
 
   @override
   Widget build(BuildContext context) {
+    final editionQuery = _editionSearch.trim().toLowerCase();
+    final visibleEditions = _editions.where((edition) {
+      final name = (edition['name'] ?? edition['title'] ?? '').toString().toLowerCase();
+      return editionQuery.isEmpty || name.contains(editionQuery);
+    }).toList();
+    visibleEditions.sort((a, b) {
+      final nameA = (a['name'] ?? a['title'] ?? '').toString();
+      final nameB = (b['name'] ?? b['title'] ?? '').toString();
+      final countA = (a['card_count'] as num?)?.toInt();
+      final countB = (b['card_count'] as num?)?.toInt();
+      final progressA = countA != null && countA > 0 ? _ownedCountForEdition(nameA) / countA : -1.0;
+      final progressB = countB != null && countB > 0 ? _ownedCountForEdition(nameB) / countB : -1.0;
+      if (_editionSort == 'Voortgang hoog-laag') return progressB.compareTo(progressA);
+      if (_editionSort == 'Nieuwste eerst') {
+        final dateA = DateTime.tryParse((a['release_date'] ?? a['released_at'] ?? '').toString());
+        final dateB = DateTime.tryParse((b['release_date'] ?? b['released_at'] ?? '').toString());
+        if (dateA == null) return dateB == null ? nameA.compareTo(nameB) : 1;
+        if (dateB == null) return -1;
+        return dateB.compareTo(dateA);
+      }
+      return nameA.toLowerCase().compareTo(nameB.toLowerCase());
+    });
     final availableSets = _searchResults.map(_catalogSetName).where((v) => v.isNotEmpty).toSet().toList()..sort();
     final availableLanguages = _searchResults.map(_catalogLanguage).where((v) => v.isNotEmpty).toSet().toList()..sort();
     final filteredResults = _searchResults.where((item) {
@@ -562,13 +586,27 @@ class _CatalogHomeState extends State<_CatalogHome> {
         Text('Setgegevens uit Valo.Data voor $game.', style: const TextStyle(color: muted)),
         const SizedBox(height: 10),
         if (_editionsBusy) const LinearProgressIndicator(),
+        TextField(
+          decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Zoek een set…', isDense: true),
+          onChanged: (value) => setState(() => _editionSearch = value),
+        ),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value: _editionSort,
+          decoration: const InputDecoration(labelText: 'Sets sorteren op', isDense: true),
+          items: const ['Naam A-Z', 'Nieuwste eerst', 'Voortgang hoog-laag']
+              .map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+          onChanged: (value) => setState(() => _editionSort = value ?? 'Naam A-Z'),
+        ),
         if (_editionsError != null) Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Text(_editionsError!, style: const TextStyle(color: Colors.redAccent)),
         ),
         if (!_editionsBusy && _editions.isEmpty && _editionsError == null)
           const Text('Valo.Data heeft nog geen sets voor deze game teruggegeven.', style: TextStyle(color: muted)),
-        ..._editions.map((edition) {
+        if (visibleEditions.isEmpty && _editions.isNotEmpty)
+          const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('Geen sets gevonden met deze zoekterm.', style: TextStyle(color: muted))),
+        ...visibleEditions.map((edition) {
           final name = (edition['name'] ?? edition['title'] ?? 'Onbekende set').toString();
           final count = (edition['card_count'] as num?)?.toInt();
           final release = (edition['release_date'] ?? edition['released_at'] ?? '').toString();
