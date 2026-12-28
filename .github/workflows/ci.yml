@@ -66,21 +66,22 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import re
           groovy = Path("android/app/build.gradle")
           kotlin = Path("android/app/build.gradle.kts")
           path = groovy if groovy.exists() else kotlin
           if not path.exists():
               raise SystemExit("Android app Gradle file not found")
-          source = path.read_text()
-          if path.suffix == ".kts":
-              updated, count = re.subn(r'applicationId\\s*=\\s*"[^"]+"', 'applicationId = "cardarenatcg.com"', source, count=1)
-          else:
-              updated, count = re.subn(r'applicationId\\s+"[^"]+"', 'applicationId "cardarenatcg.com"', source, count=1)
-          if count != 1:
-              raise SystemExit("Could not safely set the existing Play application ID")
-          path.write_text(updated)
-          if 'cardarenatcg.com' not in updated:
+          lines = path.read_text().splitlines()
+          matches = [i for i, line in enumerate(lines) if "applicationId" in line]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one applicationId declaration, found {len(matches)}")
+          index = matches[0]
+          prefix = lines[index].split("applicationId", 1)[0]
+          suffix = " = " if path.suffix == ".kts" else " "
+          lines[index] = prefix + "applicationId" + suffix + '"cardarenatcg.com"'
+          path.write_text("\\n".join(lines) + "\\n")
+          verified = path.read_text()
+          if 'applicationId = "cardarenatcg.com"' not in verified and 'applicationId "cardarenatcg.com"' not in verified:
               raise SystemExit("Application ID verification failed")
           print(f"Configured applicationId=cardarenatcg.com in {path}")
           PY
