@@ -112,6 +112,21 @@ class ValoGatewayClient {
     return null;
   }
 
+  Future<List<Map<String, dynamic>>> games() async {
+    final response = await _http.get(
+      Uri.parse('$_baseUrl/games'),
+      headers: _headers,
+    ).timeout(const Duration(seconds: 35));
+    final decoded = _decode(response);
+    final raw = decoded['items'] ?? decoded['games'] ?? decoded['data'];
+    if (raw is! List) {
+      throw const ValoGatewayException('Valo.Data gaf geen geldige gamelijst terug.');
+    }
+    return raw.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
   static final Map<String, Future<Map<String, dynamic>?>> _editionCache = {};
 
   Future<Map<String, dynamic>?> editionInfo({
