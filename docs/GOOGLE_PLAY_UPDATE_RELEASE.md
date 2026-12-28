@@ -5,13 +5,13 @@ Release type: update to the existing CardArena TCG listing (not a new app).
 
 ## Non-negotiable identity checks
 
-- [ ] Confirm the exact Android application ID/package name from the currently published Google Play app.
-- [ ] Configure the V2 Android project with that exact application ID before producing a release build.
+- [x] Confirm the exact Android application ID/package name from the currently published Google Play app: `cardarenatcg.com`.
+- [x] Configure the V2 Android CI-generated project with `applicationId "cardarenatcg.com"` before building. This is now enforced in the workflow; the generated Android namespace remains separate.
 - [ ] Confirm access to the original Play App Signing / upload-key setup. Do not generate or substitute a new signing identity.
 - [ ] Confirm the new versionCode is strictly greater than the highest versionCode already uploaded to Play Console.
 - [ ] Confirm the displayed versionName and release notes describe this as an update.
 
-The repository currently declares `version: 2.0.0+1` in `pubspec.yaml`. This is not yet verified as a valid Play upload version. The current CI generates an Android project and builds a **debug APK**; that does not prove a Play-ready AAB can be uploaded.
+The repository currently declares `version: 2.0.0+1` in `pubspec.yaml`. The package ID is confirmed, but `versionCode` is not yet verified against the highest version already uploaded to Play Console. The current CI generates an Android project and builds a **debug APK**; that does not prove a Play-ready AAB can be uploaded.
 
 ## Data and account continuity
 
