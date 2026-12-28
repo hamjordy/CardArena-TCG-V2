@@ -67,6 +67,40 @@ jobs:
       - name: Generate Android platform
         run: flutter create --platforms=android --org com.cardarena .
 
+      # ML Kit's Flutter bridge references optional script recognizers.
+      # Include the four Android language artifacts so R8 can resolve them
+      # and CardArena can OCR Japanese, Korean and Chinese card text.
+      - name: Add ML Kit multilingual OCR dependencies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          groovy = Path("android/app/build.gradle")
+          kotlin = Path("android/app/build.gradle.kts")
+          path = groovy if groovy.exists() else kotlin
+          if not path.exists():
+              raise SystemExit("Android app Gradle file not found")
+          source = path.read_text()
+          artifacts = [
+              "text-recognition-chinese",
+              "text-recognition-devanagari",
+              "text-recognition-japanese",
+              "text-recognition-korean",
+          ]
+          missing = [name for name in artifacts if name not in source]
+          if missing:
+              if path.suffix == ".kts":
+                  lines = [f'    implementation("com.google.mlkit:{name}:16.0.1")' for name in missing]
+              else:
+                  lines = [f"    implementation 'com.google.mlkit:{name}:16.0.1'" for name in missing]
+              block = "\n\ndependencies {\n" + "\n".join(lines) + "\n}\n"
+              path.write_text(source.rstrip() + block)
+          verified = path.read_text()
+          absent = [name for name in artifacts if name not in verified]
+          if absent:
+              raise SystemExit(f"Missing ML Kit OCR dependencies: {absent}")
+          print("Configured ML Kit Chinese, Devanagari, Japanese and Korean OCR artifacts.")
+          PY
+
       - name: Set existing Google Play application ID
         run: |
           python3 - <<'PY'
