@@ -194,45 +194,63 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
     final value = TextEditingController(text: current == null ? '' : current.toString());
     final source = TextEditingController(text: (slab['price_source'] ?? '').toString());
     final key = GlobalKey<FormState>();
-    final accepted = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: _psaPanel,
-        title: const Text('PSA-waarde bijwerken'),
-        content: Form(
-          key: key,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextFormField(
-              controller: value,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Geschatte marktwaarde (€)', prefixText: '€ '),
-              validator: (text) {
-                if (text == null || text.trim().isEmpty) return null;
-                final parsed = double.tryParse(text.trim().replaceAll(',', '.'));
-                if (parsed == null || parsed < 0) return 'Vul een geldig bedrag in.';
-                return null;
-              },
-            ),
-            const SizedBox(height: 12),
-            TextFormField(controller: source, decoration: const InputDecoration(labelText: 'Prijsbron (bijv. PSA Price Guide)')),
-            const SizedBox(height: 8),
-            const Text('Vul alleen een waarde in die je zelf bij een betrouwbare bron hebt gecontroleerd.', style: TextStyle(color: _psaMuted, fontSize: 12)),
-          ]),
+    try {
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: _psaPanel,
+          title: const Text('PSA-waarde bijwerken'),
+          content: Form(
+            key: key,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextFormField(
+                controller: value,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Geschatte marktwaarde (€)', prefixText: '€ '),
+                validator: (text) {
+                  if (text == null || text.trim().isEmpty) return null;
+                  final parsed = double.tryParse(text.trim().replaceAll(',', '.'));
+                  if (parsed == null || !parsed.isFinite || parsed < 0) return 'Vul een geldig bedrag in.';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: source,
+                decoration: const InputDecoration(labelText: 'Prijsbron (bijv. PSA Price Guide)'),
+                validator: (text) => value.text.trim().isNotEmpty && (text == null || text.trim().isEmpty)
+                    ? 'Vermeld de bron van deze waardering.' : null,
+              ),
+              const SizedBox(height: 8),
+              const Text('Vul alleen een waarde in die je zelf bij een betrouwbare bron hebt gecontroleerd. De bron en controledatum worden bewaard.', style: TextStyle(color: _psaMuted, fontSize: 12)),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Annuleren')),
+            FilledButton(onPressed: () { if (key.currentState?.validate() ?? false) Navigator.pop(dialogContext, true); }, child: const Text('Waarde opslaan')),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Annuleren')),
-          FilledButton(onPressed: () { if (key.currentState?.validate() ?? false) Navigator.pop(dialogContext, true); }, child: const Text('Waarde opslaan')),
-        ],
-      ),
-    );
-    if (accepted == true && mounted) {
-      final raw = value.text.trim().replaceAll(',', '.');
-      await _repository.updateSlabValue(id: slab['id'].toString(), valueEur: raw.isEmpty ? null : double.parse(raw), source: source.text);
-      await _reload();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PSA-waardering bijgewerkt.')));
+      );
+      if (accepted == true && mounted) {
+        final raw = value.text.trim().replaceAll(',', '.');
+        await _repository.updateSlabValue(
+          id: slab['id'].toString(),
+          valueEur: raw.isEmpty ? null : double.parse(raw),
+          source: source.text,
+        );
+        await _reload();
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('PSA-waardering bijgewerkt.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('PSA-waardering opslaan mislukt: $error')),
+      );
+    } finally {
+      value.dispose();
+      source.dispose();
     }
-    value.dispose();
-    source.dispose();
   }
 
   Future<void> _editSlabDetails(Map<String, dynamic> slab) async {
