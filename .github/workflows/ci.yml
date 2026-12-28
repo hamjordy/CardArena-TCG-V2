@@ -26,6 +26,11 @@ permissions:
 jobs:
   validate-and-build:
     runs-on: ubuntu-latest
+    env:
+      ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+      ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+      ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+      ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -115,21 +120,11 @@ jobs:
           ls -la android/app
 
       - name: Configure Android upload signing
-        if: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' && secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD != '' && secrets.ANDROID_UPLOAD_KEY_PASSWORD != '' && secrets.ANDROID_UPLOAD_KEY_ALIAS != '' }}
-        env:
-          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
-          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
-          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
-          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+        if: ${{ env.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' && env.ANDROID_UPLOAD_KEYSTORE_PASSWORD != '' && env.ANDROID_UPLOAD_KEY_PASSWORD != '' && env.ANDROID_UPLOAD_KEY_ALIAS != '' }}
         run: python3 tool/configure_android_signing.py
 
       - name: Report release signing readiness
         if: ${{ always() }}
-        env:
-          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
-          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
-          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
-          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
         run: |
           if [ -n "$ANDROID_UPLOAD_KEYSTORE_BASE64" ] && [ -n "$ANDROID_UPLOAD_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_UPLOAD_KEY_PASSWORD" ] && [ -n "$ANDROID_UPLOAD_KEY_ALIAS" ]; then
             echo "All Android release signing secrets are configured."
