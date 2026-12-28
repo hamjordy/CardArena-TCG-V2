@@ -34,7 +34,7 @@ keystore_path = app / "cardarena-upload.jks"
 keystore_path.write_bytes(keystore_bytes)
 properties = android / "key.properties"
 properties.write_text(
-    "storeFile=app/cardarena-upload.jks\n"
+    "storeFile=cardarena-upload.jks\n"
     + "storePassword=" + required["ANDROID_UPLOAD_KEYSTORE_PASSWORD"] + "\n"
     + "keyPassword=" + required["ANDROID_UPLOAD_KEY_PASSWORD"] + "\n"
     + "keyAlias=" + required["ANDROID_UPLOAD_KEY_ALIAS"] + "\n",
