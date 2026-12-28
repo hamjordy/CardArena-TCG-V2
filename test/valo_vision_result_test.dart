@@ -52,4 +52,24 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('ignores malformed candidates while retaining valid matches', () {
+    final result = ValoVisionScanResult.fromJson({
+      'status': 'ambiguous',
+      'candidates': [
+        {'rank': 1, 'card': {'card_id': 'not-an-id', 'name': 'Broken'}},
+        {'rank': 2, 'card': {'card_id': '42', 'name': 'Valid card', 'edition': 'Set X'}},
+      ],
+    });
+    expect(result.candidates, hasLength(1));
+    expect(result.candidates.single.cardId, 42);
+    expect(result.candidates.single.edition, 'Set X');
+  });
+
+  test('rejects a response without a string status', () {
+    expect(
+      () => ValoVisionScanResult.fromJson({'candidates': []}),
+      throwsFormatException,
+    );
+  });
 }
