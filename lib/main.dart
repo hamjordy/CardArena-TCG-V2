@@ -301,10 +301,12 @@ class _CatalogHomeState extends State<_CatalogHome> {
   }
 
   int _ownedCountForEdition(String editionName) {
+    // Set completion counts distinct owned printings, not duplicate copies.
     return _ownedCards.where((card) =>
       (card['game'] ?? '').toString() == game &&
       (card['set_name'] ?? '').toString().trim().toLowerCase() == editionName.trim().toLowerCase()
-    ).fold<int>(0, (total, card) => total + ((card['quantity'] as num?)?.toInt() ?? 1));
+    ).map((card) => (card['valo_card_id'] ?? '').toString())
+      .where((id) => id.isNotEmpty).toSet().length;
   }
 
   String _catalogSetName(Map<String, dynamic> item) {
