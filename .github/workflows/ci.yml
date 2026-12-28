@@ -188,11 +188,11 @@ jobs:
           retention-days: 7
 
       - name: Build signed Android App Bundle
-        if: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' && secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD != '' && secrets.ANDROID_UPLOAD_KEY_PASSWORD != '' && secrets.ANDROID_UPLOAD_KEY_ALIAS != '' }}
+        if: ${{ env.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' && env.ANDROID_UPLOAD_KEYSTORE_PASSWORD != '' && env.ANDROID_UPLOAD_KEY_PASSWORD != '' && env.ANDROID_UPLOAD_KEY_ALIAS != '' }}
         run: flutter build appbundle --release
 
       - name: Upload signed Android App Bundle
-        if: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' && secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD != '' && secrets.ANDROID_UPLOAD_KEY_PASSWORD != '' && secrets.ANDROID_UPLOAD_KEY_ALIAS != '' }}
+        if: ${{ env.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' && env.ANDROID_UPLOAD_KEYSTORE_PASSWORD != '' && env.ANDROID_UPLOAD_KEY_PASSWORD != '' && env.ANDROID_UPLOAD_KEY_ALIAS != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: cardarena-v2-release-aab
