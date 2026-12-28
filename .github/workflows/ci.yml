@@ -114,6 +114,29 @@ jobs:
           test -f android/gradlew
           ls -la android/app
 
+      - name: Configure Android upload signing
+        if: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' && secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD != '' && secrets.ANDROID_UPLOAD_KEY_PASSWORD != '' && secrets.ANDROID_UPLOAD_KEY_ALIAS != '' }}
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+        run: python3 tool/configure_android_signing.py
+
+      - name: Report release signing readiness
+        if: ${{ always() }}
+        env:
+          ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+        run: |
+          if [ -n "$ANDROID_UPLOAD_KEYSTORE_BASE64" ] && [ -n "$ANDROID_UPLOAD_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_UPLOAD_KEY_PASSWORD" ] && [ -n "$ANDROID_UPLOAD_KEY_ALIAS" ]; then
+            echo "All Android release signing secrets are configured."
+          else
+            echo "::warning::Release AAB skipped: configure all four Android upload signing GitHub Secrets."
+          fi
+
       - name: Diagnose legacy Android embedding references
         run: |
           echo "Generated Android manifest:"
@@ -168,3 +191,18 @@ jobs:
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+      - name: Build signed Android App Bundle
+        if: ${{ env.ANDROID_UPLOAD_SIGNING_READY == 'true' }}
+        env:
+          ANDROID_UPLOAD_SIGNING_READY: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 != '' && secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD != '' && secrets.ANDROID_UPLOAD_KEY_PASSWORD != '' && secrets.ANDROID_UPLOAD_KEY_ALIAS != '' }}
+        run: flutter build appbundle --release
+
+      - name: Upload signed Android App Bundle
+        if: ${{ env.ANDROID_UPLOAD_SIGNING_READY == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cardarena-v2-release-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
