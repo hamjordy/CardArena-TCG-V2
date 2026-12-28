@@ -54,7 +54,10 @@ Future<Map<String, dynamic>> _cardWithValoPrice(
     }
     quotes.sort((a, b) => score(a).compareTo(score(b)));
     final chosen = quotes.first;
-    final amount = chosen['currency'] == 'EUR'
+    // Valo may provide an explicit EUR conversion even when the quote's
+    // native amount is absent. Prefer the native amount for EUR quotes, but
+    // fall back to amount_eur rather than silently dropping a valid price.
+    final amount = chosen['currency'] == 'EUR' && chosen['amount'] is num
         ? chosen['amount']
         : chosen['amount_eur'];
     if (amount is! num) return card;
