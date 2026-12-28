@@ -112,6 +112,26 @@ class PsaSlabRepository {
   }
 
   Future<void> deleteSlab(String id) async {
-    await _client.from('psa_slabs').delete().eq('id', id).eq('user_id', _userId);
+    // Read the owned row first so its uploaded photo can be cleaned up as well.
+    final slab = await _client.from('psa_slabs')
+        .select('slab_image_url')
+        .eq('id', id)
+        .eq('user_id', _userId)
+        .maybeSingle();
+    final photoPath = slab?['slab_image_url']?.toString();
+
+    await _client.from('psa_slabs').delete()
+        .eq('id', id)
+        .eq('user_id', _userId);
+
+    // Only remove paths in this user's storage folder; a storage cleanup
+    // failure must not make an already deleted slab appear to have failed.
+    if (photoPath != null && photoPath.startsWith('$_userId/')) {
+      try {
+        await _client.storage.from('psa-slab-photos').remove([photoPath]);
+      } catch (_) {
+        // The database row is already deleted. Keep the UI operation successful.
+      }
+    }
   }
 }
