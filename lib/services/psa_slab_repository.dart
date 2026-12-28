@@ -98,6 +98,39 @@ class PsaSlabRepository {
     return trimmed == null || trimmed.isEmpty ? null : trimmed;
   }
 
+  Future<void> updateSlabDetails({
+    required String id,
+    required String cardName,
+    required String game,
+    required double grade,
+    String? certNumber,
+    String? setName,
+    String? cardNumber,
+    String? language,
+    String? yearLabel,
+  }) async {
+    final cert = _emptyToNull(certNumber);
+    if (cert != null) {
+      final duplicate = await _client.from('psa_slabs').select('id')
+          .eq('user_id', _userId).ilike('cert_number', cert)
+          .neq('id', id).maybeSingle();
+      if (duplicate != null) {
+        throw StateError('Dit PSA-certificaatnummer hoort al bij een andere slab.');
+      }
+    }
+    await _client.from('psa_slabs').update({
+      'card_name': cardName.trim(),
+      'game': game,
+      'grade': grade,
+      'cert_number': cert,
+      'set_name': _emptyToNull(setName),
+      'card_number': _emptyToNull(cardNumber),
+      'language': _emptyToNull(language),
+      'year_label': _emptyToNull(yearLabel),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }).eq('id', id).eq('user_id', _userId);
+  }
+
   Future<void> updateSlabValue({
     required String id,
     required double? valueEur,
