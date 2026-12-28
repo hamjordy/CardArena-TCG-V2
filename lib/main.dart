@@ -320,6 +320,11 @@ class _CatalogHomeState extends State<_CatalogHome> {
   String _catalogLanguage(Map<String, dynamic> item) =>
       (item['language'] ?? item['lang'] ?? item['locale'] ?? '').toString().trim();
 
+  // Valo's gateway currently accepts English and other documented provider
+  // language codes, but not Dutch. Dutch therefore means "no provider filter"
+  // rather than sending an unsupported "nl" value.
+  String? get _providerCatalogLanguage => language == 'Engels' ? 'en' : null;
+
   Future<void> _searchCatalog() async {
     final query = search.text.trim();
     if (query.length < 2) {
@@ -339,6 +344,7 @@ class _CatalogHomeState extends State<_CatalogHome> {
       final response = await _valo.searchCards(
         game: _gameSlugForName(game),
         query: query,
+        language: _providerCatalogLanguage,
         pageSize: 100,
       );
       final raw = response['items'] ?? response['cards'] ?? response['results'];
@@ -369,6 +375,7 @@ class _CatalogHomeState extends State<_CatalogHome> {
       final response = await _valo.searchCards(
         game: _gameSlugForName(game),
         query: search.text.trim(),
+        language: _providerCatalogLanguage,
         pageSize: 100,
         cursor: cursor,
       );
@@ -552,7 +559,14 @@ class _CatalogHomeState extends State<_CatalogHome> {
       Row(children: [
         _Pill(icon: Icons.style, label: game, onTap: chooseGame),
         const SizedBox(width: 8),
-        _Pill(icon: Icons.language, label: language, onTap: () => setState(() => language = language == 'Nederlands' ? 'Engels' : 'Nederlands')),
+        _Pill(
+          icon: Icons.language,
+          label: language,
+          onTap: () {
+            setState(() => language = language == 'Nederlands' ? 'Engels' : 'Nederlands');
+            if (_hasSearched) _searchCatalog();
+          },
+        ),
         const Spacer(), IconButton(onPressed: () {}, icon: const Icon(Icons.favorite_border, size: 27)),
         const CircleAvatar(radius: 21, backgroundColor: blue, child: Text('C')),
       ]),
