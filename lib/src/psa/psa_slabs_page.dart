@@ -31,6 +31,7 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
   String _searchQuery = '';
   String _gameFilter = 'Alle TCGs';
   String _sortMode = 'Nieuwste';
+  String _valueFilter = 'Alle waarderingen';
 
   @override
   void initState() {
@@ -391,7 +392,11 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
           final cert = (slab['cert_number'] ?? '').toString().toLowerCase();
           final matchesSearch = query.isEmpty || name.contains(query) || cert.contains(query);
           final matchesGame = _gameFilter == 'Alle TCGs' || slab['game']?.toString() == _gameFilter;
-          return matchesSearch && matchesGame;
+          final hasValue = slab['estimated_value_eur'] != null;
+          final matchesValue = _valueFilter == 'Alle waarderingen' ||
+              (_valueFilter == 'Met waardering' && hasValue) ||
+              (_valueFilter == 'Zonder waardering' && !hasValue);
+          return matchesSearch && matchesGame && matchesValue;
         }).toList();
         if (_sortMode == 'Hoogste PSA-grade') {
           visibleSlabs.sort((a, b) => (double.tryParse((b['grade'] ?? '').toString()) ?? 0)
@@ -511,6 +516,16 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                   onChanged: (value) => setState(() => _sortMode = value ?? 'Nieuwste'),
                 )),
               ]),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                value: _valueFilter,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Waarderingsfilter'),
+                items: const ['Alle waarderingen', 'Met waardering', 'Zonder waardering']
+                    .map((mode) => DropdownMenuItem(value: mode, child: Text(mode)))
+                    .toList(),
+                onChanged: (value) => setState(() => _valueFilter = value ?? 'Alle waarderingen'),
+              ),
               const SizedBox(height: 12),
               if (snapshot.connectionState == ConnectionState.waiting)
                 const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator()))
