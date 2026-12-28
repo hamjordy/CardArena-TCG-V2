@@ -370,8 +370,21 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
       ),
     );
     if (confirmed != true) return;
-    await _repository.deleteSlab(slab['id'].toString());
-    if (mounted) await _reload();
+    try {
+      await _repository.deleteSlab(slab['id'].toString());
+      if (!mounted) return;
+      await _reload();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('PSA-slab verwijderd.')),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Verwijderen mislukt: $error')),
+      );
+    }
   }
 
   @override
