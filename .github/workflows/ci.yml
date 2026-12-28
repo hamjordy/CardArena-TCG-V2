@@ -62,6 +62,29 @@ jobs:
       - name: Generate Android platform
         run: flutter create --platforms=android --org com.cardarena .
 
+      - name: Set existing Google Play application ID
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          groovy = Path("android/app/build.gradle")
+          kotlin = Path("android/app/build.gradle.kts")
+          path = groovy if groovy.exists() else kotlin
+          if not path.exists():
+              raise SystemExit("Android app Gradle file not found")
+          source = path.read_text()
+          if path.suffix == ".kts":
+              updated, count = re.subn(r'applicationId\\s*=\\s*"[^"]+"', 'applicationId = "cardarenatcg.com"', source, count=1)
+          else:
+              updated, count = re.subn(r'applicationId\\s+"[^"]+"', 'applicationId "cardarenatcg.com"', source, count=1)
+          if count != 1:
+              raise SystemExit("Could not safely set the existing Play application ID")
+          path.write_text(updated)
+          if 'cardarenatcg.com' not in updated:
+              raise SystemExit("Application ID verification failed")
+          print(f"Configured applicationId=cardarenatcg.com in {path}")
+          PY
+
       - name: Configure CardArena Android auth deep link
         run: |
           python3 - <<'PY'
