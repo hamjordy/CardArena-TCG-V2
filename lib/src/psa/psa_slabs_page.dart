@@ -1,4 +1,8 @@
 import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:cross_file/cross_file.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
@@ -449,6 +453,53 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
     );
   }
 
+  String _csvCell(Object? value) {
+    final text = (value ?? '').toString().replaceAll('"', '""');
+    return '"$text"';
+  }
+
+  Future<void> _exportPsaBinder() async {
+    try {
+      final slabs = await _repository.getSlabs();
+      if (slabs.isEmpty) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Je PSA-binder bevat nog geen slabs om te exporteren.')),
+        );
+        return;
+      }
+      const headers = [
+        'Kaartnaam', 'TCG', 'PSA-grade', 'Certificaatnummer', 'Set / editie',
+        'Kaartnummer', 'Taal', 'Jaar', 'Geschatte waarde EUR', 'Prijsbron',
+        'Prijs gecontroleerd op', 'Collectiekaart-ID', 'Aangemaakt op',
+      ];
+      final rows = <String>[
+        headers.map(_csvCell).join(','),
+        ...slabs.map((slab) => [
+          slab['card_name'], slab['game'], slab['grade'], slab['cert_number'],
+          slab['set_name'], slab['card_number'], slab['language'],
+          slab['year_label'], slab['estimated_value_eur'], slab['price_source'],
+          slab['price_observed_at'], slab['collection_card_id'], slab['created_at'],
+        ].map(_csvCell).join(',')),
+      ];
+      final csv = '\uFEFF' + rows.join('\r\n');
+      await SharePlus.instance.share(ShareParams(
+        files: [
+          XFile.fromData(
+            Uint8List.fromList(utf8.encode(csv)),
+            mimeType: 'text/csv',
+            name: 'cardarena-psa-binder.csv',
+          ),
+        ],
+        subject: 'CardArena PSA-binder export',
+        text: 'Export van ${slabs.length} PSA-slabs uit CardArena.',
+      ));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('PSA-export mislukt: $error')),
+      );
+    }
+  }
+
   Future<void> _deleteSlab(Map<String, dynamic> slab) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -535,9 +586,19 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                   SizedBox(height: 5),
                   Text('Mijn PSA-binder', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w900)),
                 ])),
-                FilledButton.icon(onPressed: _saving ? null : _addSlab,
-                  icon: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add),
-                  label: const Text('Toevoegen')),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _exportPsaBinder,
+                      icon: const Icon(Icons.ios_share),
+                      label: const Text('Export'),
+                    ),
+                    FilledButton.icon(onPressed: _saving ? null : _addSlab,
+                      icon: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add),
+                      label: const Text('Toevoegen')),
+                  ],
+                ),
               ]),
               const SizedBox(height: 18),
               Container(
