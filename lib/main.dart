@@ -226,6 +226,10 @@ class _CatalogHomeState extends State<_CatalogHome> {
   bool _hasSearched = false;
   String _setFilter = 'Alle sets';
   String _languageFilter = 'Alle talen';
+  List<Map<String, dynamic>> _editions = [];
+  List<Map<String, dynamic>> _ownedCards = [];
+  bool _editionsBusy = false;
+  String? _editionsError;
 
   static const _fallbackGameIds = {
     'Pokémon': 'pokemon',
@@ -239,6 +243,7 @@ class _CatalogHomeState extends State<_CatalogHome> {
   void initState() {
     super.initState();
     _loadSupportedGames();
+    _loadEditions();
   }
 
   String _gameSlugForName(String name) {
@@ -266,11 +271,40 @@ class _CatalogHomeState extends State<_CatalogHome> {
           game = (valid.first['name'] ?? 'Pokémon').toString();
         }
       });
+      await _loadEditions();
     } catch (error) {
       if (mounted) setState(() => _gamesError = 'TCG-lijst kon niet worden vernieuwd. De laatst bekende keuzes blijven beschikbaar.');
     } finally {
       if (mounted) setState(() => _gamesBusy = false);
     }
+  }
+
+  Future<void> _loadEditions() async {
+    if (mounted) setState(() { _editionsBusy = true; _editionsError = null; });
+    try {
+      final results = await Future.wait([
+        _valo.editions(game: _gameSlugForName(game)),
+        _collection.getCards(),
+      ]);
+      final rows = results[0] as List<Map<String, dynamic>>;
+      final owned = results[1] as List<Map<String, dynamic>>;
+      rows.sort((a, b) => (a['name'] ?? '').toString().toLowerCase()
+          .compareTo((b['name'] ?? '').toString().toLowerCase()));
+      if (mounted) setState(() { _editions = rows; _ownedCards = owned; });
+    } on ValoGatewayException catch (error) {
+      if (mounted) setState(() { _editions = []; _editionsError = error.message; });
+    } catch (error) {
+      if (mounted) setState(() { _editions = []; _editionsError = 'Sets laden mislukt: $error'; });
+    } finally {
+      if (mounted) setState(() => _editionsBusy = false);
+    }
+  }
+
+  int _ownedCountForEdition(String editionName) {
+    return _ownedCards.where((card) =>
+      (card['game'] ?? '').toString() == game &&
+      (card['set_name'] ?? '').toString().trim().toLowerCase() == editionName.trim().toLowerCase()
+    ).fold<int>(0, (total, card) => total + ((card['quantity'] as num?)?.toInt() ?? 1));
   }
 
   String _catalogSetName(Map<String, dynamic> item) {
@@ -467,6 +501,7 @@ class _CatalogHomeState extends State<_CatalogHome> {
                   _hasSearched = false;
                 });
                 Navigator.pop(sheetContext);
+                _loadEditions();
               },
             ),
             if (options.isEmpty) const Text('Geen game gevonden.', style: TextStyle(color: muted)),
@@ -516,6 +551,60 @@ class _CatalogHomeState extends State<_CatalogHome> {
           icon: _searchBusy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search),
           tooltip: 'Zoeken'),
       ]),
+      if (tab == 'Sets') ...[
+        const SizedBox(height: 18),
+        Row(children: [
+          const Expanded(child: Text('Setbibliotheek', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
+          IconButton(onPressed: _editionsBusy ? null : _loadEditions, icon: const Icon(Icons.refresh), tooltip: 'Sets vernieuwen'),
+        ]),
+        Text('Setgegevens uit Valo.Data voor $game.', style: const TextStyle(color: muted)),
+        const SizedBox(height: 10),
+        if (_editionsBusy) const LinearProgressIndicator(),
+        if (_editionsError != null) Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Text(_editionsError!, style: const TextStyle(color: Colors.redAccent)),
+        ),
+        if (!_editionsBusy && _editions.isEmpty && _editionsError == null)
+          const Text('Valo.Data heeft nog geen sets voor deze game teruggegeven.', style: TextStyle(color: muted)),
+        ..._editions.map((edition) {
+          final name = (edition['name'] ?? edition['title'] ?? 'Onbekende set').toString();
+          final count = (edition['card_count'] as num?)?.toInt();
+          final release = (edition['release_date'] ?? edition['released_at'] ?? '').toString();
+          final owned = _ownedCountForEdition(name);
+          final progress = count != null && count > 0 ? (owned / count).clamp(0.0, 1.0) : 0.0;
+          return Card(
+            color: panel,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Icon(Icons.collections_bookmark_outlined, color: gold),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(name, style: const TextStyle(fontWeight: FontWeight.w700))),
+                  if (count != null) Text('$owned/$count', style: const TextStyle(color: muted)),
+                ]),
+                if (release.isNotEmpty) Padding(
+                  padding: const EdgeInsets.only(top: 5),
+                  child: Text('Uitgebracht: $release', style: const TextStyle(color: muted, fontSize: 12)),
+                ),
+                if (count != null && count > 0) ...[
+                  const SizedBox(height: 9),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(value: progress, minHeight: 7),
+                  ),
+                  const SizedBox(height: 4),
+                  Text('${(progress * 100).round()}% verzameld', style: const TextStyle(color: muted, fontSize: 12)),
+                ] else
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text('Kaartaantal niet beschikbaar bij Valo.Data.', style: TextStyle(color: muted, fontSize: 12)),
+                  ),
+              ]),
+            ),
+          );
+        }),
+      ],
       if (_searchError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_searchError!, style: const TextStyle(color: Colors.redAccent))),
       if (_hasSearched && !_searchBusy && _searchError == null) ...[
         const SizedBox(height: 12),
