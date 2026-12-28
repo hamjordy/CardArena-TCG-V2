@@ -231,6 +231,93 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
     source.dispose();
   }
 
+  Future<void> _editSlabDetails(Map<String, dynamic> slab) async {
+    final name = TextEditingController(text: (slab['card_name'] ?? '').toString());
+    final cert = TextEditingController(text: (slab['cert_number'] ?? '').toString());
+    final setName = TextEditingController(text: (slab['set_name'] ?? '').toString());
+    final cardNumber = TextEditingController(text: (slab['card_number'] ?? '').toString());
+    final language = TextEditingController(text: (slab['language'] ?? '').toString());
+    final year = TextEditingController(text: (slab['year_label'] ?? '').toString());
+    const games = ['Pokémon', 'One Piece', 'Lorcana', 'Yu-Gi-Oh!', 'Magic: The Gathering'];
+    const grades = [10.0, 9.5, 9.0, 8.5, 8.0, 7.5, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0];
+    var game = (slab['game'] ?? games.first).toString();
+    if (!games.contains(game)) game = games.first;
+    var grade = double.tryParse((slab['grade'] ?? '').toString()) ?? 10.0;
+    if (!grades.contains(grade)) grade = 10.0;
+    final formKey = GlobalKey<FormState>();
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, refreshDialog) => AlertDialog(
+          backgroundColor: _psaPanel,
+          title: const Text('PSA-slab bewerken'),
+          content: SizedBox(
+            width: 440,
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Kaartnaam *'),
+                    validator: (value) => value == null || value.trim().isEmpty ? 'Vul de kaartnaam in.' : null),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: game, decoration: const InputDecoration(labelText: 'TCG'),
+                    items: games.map((item) => DropdownMenuItem(value: item, child: Text(item))).toList(),
+                    onChanged: (value) => refreshDialog(() => game = value ?? game),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<double>(
+                    value: grade, decoration: const InputDecoration(labelText: 'PSA-grade'),
+                    items: grades.map((item) => DropdownMenuItem(value: item,
+                      child: Text(item == item.roundToDouble() ? item.toInt().toString() : item.toString()))).toList(),
+                    onChanged: (value) => refreshDialog(() => grade = value ?? grade),
+                  ),
+                  const SizedBox(height: 10),
+                  TextFormField(controller: cert, decoration: const InputDecoration(labelText: 'PSA-certificaatnummer')),
+                  const SizedBox(height: 10),
+                  TextFormField(controller: setName, decoration: const InputDecoration(labelText: 'Set / editie')),
+                  const SizedBox(height: 10),
+                  TextFormField(controller: cardNumber, decoration: const InputDecoration(labelText: 'Kaartnummer')),
+                  const SizedBox(height: 10),
+                  TextFormField(controller: language, decoration: const InputDecoration(labelText: 'Taal')),
+                  const SizedBox(height: 10),
+                  TextFormField(controller: year, keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Jaar')),
+                ]),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Annuleren')),
+            FilledButton(onPressed: () {
+              if (formKey.currentState?.validate() ?? false) Navigator.pop(dialogContext, true);
+            }, child: const Text('Wijzigingen opslaan')),
+          ],
+        ),
+      ),
+    );
+    try {
+      if (accepted == true) {
+        await _repository.updateSlabDetails(
+          id: slab['id'].toString(), cardName: name.text, game: game, grade: grade,
+          certNumber: cert.text, setName: setName.text, cardNumber: cardNumber.text,
+          language: language.text, yearLabel: year.text,
+        );
+        await _reload();
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('PSA-slabgegevens bijgewerkt.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Bewerken mislukt: $error')),
+      );
+    } finally {
+      name.dispose(); cert.dispose(); setName.dispose(); cardNumber.dispose();
+      language.dispose(); year.dispose();
+    }
+  }
+
   Future<void> _showSlabDetails(Map<String, dynamic> slab) async {
     final cert = (slab['cert_number'] ?? '').toString().trim();
     final photoUrl = (slab['slab_photo_signed_url'] ?? '').toString();
@@ -297,6 +384,12 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                 _detailRow('Prijsbron', slab['price_source']),
                 _detailRow('Laatste prijscontrole', slab['price_observed_at'] == null ? null : DateTime.tryParse(slab['price_observed_at'].toString())?.toLocal().toString().split('.').first),
                 const SizedBox(height: 18),
+                SizedBox(width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () async { await _editSlabDetails(slab); if (mounted) Navigator.pop(dialogContext); },
+                    icon: const Icon(Icons.edit_outlined), label: const Text('Slabgegevens bewerken'),
+                  )),
+                const SizedBox(height: 8),
                 SizedBox(width: double.infinity,
                   child: OutlinedButton.icon(
                     onPressed: () async { await _editSlabValue(slab); if (mounted) Navigator.pop(dialogContext); },
