@@ -216,6 +216,9 @@ class _CatalogHomeState extends State<_CatalogHome> {
   final _valo = ValoGatewayClient();
   final _collection = CollectionRepository();
   List<Map<String, dynamic>> _searchResults = [];
+  List<Map<String, dynamic>> _supportedGames = [];
+  bool _gamesBusy = false;
+  String? _gamesError;
   bool _searchBusy = false;
   bool _loadingMore = false;
   String? _searchError;
@@ -224,13 +227,51 @@ class _CatalogHomeState extends State<_CatalogHome> {
   String _setFilter = 'Alle sets';
   String _languageFilter = 'Alle talen';
 
-  static const _gameIds = {
+  static const _fallbackGameIds = {
     'Pokémon': 'pokemon',
     'One Piece': 'onepiece',
     'Lorcana': 'lorcana',
     'Yu-Gi-Oh!': 'yugioh',
     'Magic: The Gathering': 'magic',
   };
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSupportedGames();
+  }
+
+  String _gameSlugForName(String name) {
+    for (final item in _supportedGames) {
+      if ((item['name'] ?? '').toString() == name) {
+        return (item['slug'] ?? '').toString();
+      }
+    }
+    return _fallbackGameIds[name] ?? 'pokemon';
+  }
+
+  Future<void> _loadSupportedGames() async {
+    if (mounted) setState(() { _gamesBusy = true; _gamesError = null; });
+    try {
+      final games = await _valo.games();
+      final valid = games.where((item) =>
+        item['slug'] is String && (item['slug'] as String).isNotEmpty &&
+        item['name'] is String && (item['name'] as String).isNotEmpty
+      ).toList();
+      if (valid.isEmpty) throw const ValoGatewayException('Valo.Data heeft geen ondersteunde TCG’s teruggegeven.');
+      if (!mounted) return;
+      setState(() {
+        _supportedGames = valid;
+        if (!valid.any((item) => item['name'] == game)) {
+          game = (valid.first['name'] ?? 'Pokémon').toString();
+        }
+      });
+    } catch (error) {
+      if (mounted) setState(() => _gamesError = 'TCG-lijst kon niet worden vernieuwd. De laatst bekende keuzes blijven beschikbaar.');
+    } finally {
+      if (mounted) setState(() => _gamesBusy = false);
+    }
+  }
 
   String _catalogSetName(Map<String, dynamic> item) {
     final raw = item['edition'] ?? item['set'] ?? item['set_name'];
@@ -258,7 +299,7 @@ class _CatalogHomeState extends State<_CatalogHome> {
     });
     try {
       final response = await _valo.searchCards(
-        game: _gameIds[game] ?? 'pokemon',
+        game: _gameSlugForName(game),
         query: query,
         pageSize: 100,
       );
@@ -288,7 +329,7 @@ class _CatalogHomeState extends State<_CatalogHome> {
     setState(() { _loadingMore = true; _searchError = null; });
     try {
       final response = await _valo.searchCards(
-        game: _gameIds[game] ?? 'pokemon',
+        game: _gameSlugForName(game),
         query: search.text.trim(),
         pageSize: 100,
         cursor: cursor,
@@ -396,11 +437,18 @@ class _CatalogHomeState extends State<_CatalogHome> {
     showModalBottomSheet<void>(
       context: context, backgroundColor: panel, showDragHandle: true, isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(builder: (context, refreshSheet) {
-        final options = _gameIds.keys.where((name) =>
-          name.toLowerCase().contains(gameSearch.text.trim().toLowerCase())).toList();
+        final sourceGames = _supportedGames.isEmpty
+            ? _fallbackGameIds.keys.map((name) => {'name': name}).toList()
+            : _supportedGames;
+        final options = sourceGames
+            .map((item) => (item['name'] ?? '').toString())
+            .where((name) => name.toLowerCase().contains(gameSearch.text.trim().toLowerCase()))
+            .toList();
         return SafeArea(child: Padding(
           padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (_gamesBusy) const LinearProgressIndicator(),
+            if (_gamesError != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_gamesError!, style: const TextStyle(color: muted, fontSize: 12))),
             const Text('Zoek een game', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
             const SizedBox(height: 12),
             TextField(controller: gameSearch, onChanged: (_) => refreshSheet(() {}),
