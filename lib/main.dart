@@ -1373,10 +1373,10 @@ class _PortfolioPageState extends State<_PortfolioPage> {
   Future<void> _refreshCollectionPrices(
     List<Map<String, dynamic>> cards, {bool onlyMissing = false}) async {
     final targets = onlyMissing ? cards.where((card) {
-      final direct = card['price_eur'];
-      final rawData = card['card_data'];
-      final cached = rawData is Map ? rawData['price_eur'] : null;
-      return direct is! num && cached is! num;
+      // The collection coverage and value summaries use the persisted top-level
+      // price_eur field, so the missing-only refresh must use the same source.
+      // A stale nested cache must not cause a visibly unpriced card to be skipped.
+      return card['price_eur'] is! num;
     }).toList() : cards;
     if (_priceRefreshBusy || targets.isEmpty) return;
     setState(() => _priceRefreshBusy = true);
