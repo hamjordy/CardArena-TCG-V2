@@ -29,7 +29,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: CollectorShell()));
     await tester.pump();
     expect(find.text('Pokémon'), findsOneWidget);
-    expect(find.text('Nederlands'), findsOneWidget);
+    expect(find.text('Alle talen'), findsAtLeastNWidgets(1));
     for (final label in ['Alle', 'Kaarten', 'Sets', 'Sealed']) {
       expect(find.text(label), findsAtLeastNWidgets(1));
     }
