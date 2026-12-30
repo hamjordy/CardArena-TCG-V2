@@ -136,7 +136,13 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
     final year = TextEditingController();
     const games = ['Pokémon', 'One Piece', 'Lorcana', 'Yu-Gi-Oh!', 'Magic: The Gathering'];
     const grades = [10.0, 9.5, 9.0, 8.5, 8.0, 7.5, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0];
-    String game = games.first;
+    String game = switch (_psaScanGame) {
+      'onepiece' => 'One Piece',
+      'lorcana' => 'Lorcana',
+      'yugioh' => 'Yu-Gi-Oh!',
+      'magic' => 'Magic: The Gathering',
+      _ => 'Pokémon',
+    };
     double grade = _detectedGrade ?? 10;
     if (!grades.contains(grade)) grade = 10;
     final formKey = GlobalKey<FormState>();
