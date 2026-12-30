@@ -319,7 +319,7 @@ class _CatalogHome extends StatefulWidget {
   State<_CatalogHome> createState() => _CatalogHomeState();
 }
 class _CatalogHomeState extends State<_CatalogHome> {
-  String game = 'Pokémon', language = 'Nederlands', tab = 'Alle';
+  String game = 'Pokémon', language = 'Alle talen', tab = 'Alle';
   final search = TextEditingController();
   final _valo = ValoGatewayClient();
   final _collection = CollectionRepository();
@@ -428,10 +428,54 @@ class _CatalogHomeState extends State<_CatalogHome> {
   String _catalogLanguage(Map<String, dynamic> item) =>
       (item['language'] ?? item['lang'] ?? item['locale'] ?? '').toString().trim();
 
-  // Valo's gateway currently accepts English and other documented provider
-  // language codes, but not Dutch. Dutch therefore means "no provider filter"
-  // rather than sending an unsupported "nl" value.
-  String? get _providerCatalogLanguage => language == 'Engels' ? 'en' : null;
+  // Valo.Data accepts these printed-language filters. Japanese card names are
+  // not documented as free-text search terms: search by card number or its
+  // English/French name, then select 日本語 to find Japanese printings.
+  static const _catalogLanguages = <String, String?>{
+    'Alle talen': null,
+    'English': 'en',
+    'Français': 'fr',
+    '日本語': 'ja',
+    '中文': 'zh',
+    'Deutsch': 'de',
+    'Español': 'es',
+    'Italiano': 'it',
+    'Português': 'pt',
+  };
+  String? get _providerCatalogLanguage => _catalogLanguages[language];
+
+  void _chooseCatalogLanguage() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: panel,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: Text('Zoektaal van de kaart', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            ),
+            for (final option in _catalogLanguages.keys)
+              ListTile(
+                title: Text(option),
+                trailing: language == option ? const Icon(Icons.check_circle, color: gold) : null,
+                onTap: () {
+                  setState(() => language = option);
+                  Navigator.pop(sheetContext);
+                  if (_hasSearched) _searchCatalog();
+                },
+              ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 4, 20, 16),
+              child: Text('Tip: Valo zoekt kaartnamen op basis van Engelse of Franse namen en kaartnummers. Kies 日本語 om Japanse kaartuitgaven te filteren.', style: TextStyle(color: muted, fontSize: 12)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Future<void> _searchCatalog() async {
     final query = search.text.trim();
@@ -670,10 +714,7 @@ class _CatalogHomeState extends State<_CatalogHome> {
         _Pill(
           icon: Icons.language,
           label: language,
-          onTap: () {
-            setState(() => language = language == 'Nederlands' ? 'Engels' : 'Nederlands');
-            if (_hasSearched) _searchCatalog();
-          },
+          onTap: _chooseCatalogLanguage,
         ),
         const Spacer(), IconButton(onPressed: () {}, icon: const Icon(Icons.favorite_border, size: 27)),
         const CircleAvatar(radius: 21, backgroundColor: blue, child: Text('C')),
@@ -958,7 +999,7 @@ class _ScannerPageState extends State<_ScannerPage> {
 
   Future<void> _choose(ImageSource source) async {
     try {
-      final image = await _picker.pickImage(source: source, imageQuality: 80, maxWidth: 1600);
+      final image = await _picker.pickImage(source: source, imageQuality: 92, maxWidth: 2400);
       if (image == null || !mounted) return;
       final bytes = await image.length();
       if (bytes > 8 * 1024 * 1024) {
@@ -984,9 +1025,16 @@ class _ScannerPageState extends State<_ScannerPage> {
       final result = await _valo.scan(
         image: photo,
         game: _game,
+        // Automatic mode lets Valo.Vision identify the printed language.
+        // An explicit Japanese selection is sent only when the user chooses it.
         language: _language.isEmpty ? null : _language,
       );
       if (mounted) setState(() => _result = result);
+      if (mounted && result['status'] == 'no_match') {
+        setState(() => _error = _language == 'ja'
+            ? 'Geen Japanse kaartmatch. Controleer of de volledige kaart scherp en zonder schittering op de foto staat. Probeer eventueel Automatisch bij Kaarttaal.'
+            : 'Geen kaartmatch. Maak een scherpe foto van de volledige kaart of kies Automatisch bij Kaarttaal.');
+      }
     } on ValoGatewayException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {
