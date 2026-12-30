@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../services/psa_slab_repository.dart';
+import '../../services/valo_gateway_client.dart';
 
 const _psaBg = Color(0xFF080D17);
 const _psaPanel = Color(0xFF111C30);
@@ -23,6 +24,7 @@ class PsaSlabsPage extends StatefulWidget {
 
 class _PsaSlabsPageState extends State<PsaSlabsPage> {
   final _repository = PsaSlabRepository();
+  final _valo = ValoGatewayClient();
   late Future<List<Map<String, dynamic>>> _slabs;
   bool _saving = false;
   bool _scanning = false;
@@ -32,6 +34,8 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
   String _recognizedText = '';
   String? _detectedCert;
   double? _detectedGrade;
+  Map<String, dynamic>? _valoCardMatch;
+  String _psaScanGame = 'pokemon';
   String _searchQuery = '';
   String _gameFilter = 'Alle TCGs';
   String _sortMode = 'Nieuwste';
@@ -52,25 +56,64 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
   @override
   void dispose() { _recognizer.close(); super.dispose(); }
 
+  Map<String, dynamic>? _extractValoCard(Map<String, dynamic> response) {
+    final rawCandidates = response['candidates'];
+    if (rawCandidates is! List) return null;
+    for (final raw in rawCandidates) {
+      if (raw is! Map) continue;
+      final candidate = Map<String, dynamic>.from(raw);
+      final rawCard = candidate['card'];
+      if (rawCard is Map) return Map<String, dynamic>.from(rawCard);
+      return candidate;
+    }
+    return null;
+  }
+
+  String _valoText(Map<String, dynamic>? card, List<String> keys) {
+    if (card == null) return '';
+    for (final key in keys) {
+      final value = card[key];
+      if (value != null && value.toString().trim().isNotEmpty) return value.toString().trim();
+    }
+    return '';
+  }
+
   Future<void> _scanPsaLabel(ImageSource source) async {
     if (_scanning) return;
     try {
       final photo = await _picker.pickImage(source: source, imageQuality: 90, maxWidth: 2000);
       if (photo == null || !mounted) return;
-      setState(() { _scanning = true; _scanPhoto = photo; _recognizedText = ''; _detectedCert = null; _detectedGrade = null; });
-      final result = await _recognizer.processImage(InputImage.fromFilePath(photo.path));
+      setState(() { _scanning = true; _scanPhoto = photo; _recognizedText = ''; _detectedCert = null; _detectedGrade = null; _valoCardMatch = null; });
+
+      // Read the PSA label locally, then send the same full-slab photo through
+      // the existing Valo.Vision gateway to identify the card behind the slab.
+      final ocrFuture = _recognizer.processImage(InputImage.fromFilePath(photo.path));
+      Map<String, dynamic>? cardMatch;
+      String? valoError;
+      try {
+        final scan = await _valo.scan(image: photo, game: _psaScanGame);
+        cardMatch = _extractValoCard(scan);
+        if (cardMatch == null) valoError = 'Valo.Vision heeft geen kaartmatch teruggegeven.';
+      } on ValoGatewayException catch (error) {
+        valoError = error.message;
+      } catch (error) {
+        valoError = error.toString();
+      }
+      final result = await ocrFuture;
       final text = result.text;
       final normalized = text.toUpperCase().replaceAll('\n', ' ');
       final certMatch = RegExp(r'\b\d{7,10}\b').firstMatch(normalized);
       final gradeMatch = RegExp(r'\b(?:GEM\s*MT|GEM\s*MINT|MINT|NM-MT|NM|EX-MT|EX|VG-EX|VG)?\s*(10|9\.5|9|8\.5|8|7\.5|7|6|5|4|3|2|1)\b').firstMatch(normalized);
       final parsedGrade = gradeMatch == null ? null : double.tryParse(gradeMatch.group(1)!);
       if (!mounted) return;
-      setState(() { _recognizedText = text; _detectedCert = certMatch?.group(0); _detectedGrade = parsedGrade; _scanning = false; });
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(certMatch == null ? 'Tekst gelezen. Controleer het certificaatnummer handmatig.' : 'PSA-label gelezen. Controleer de herkende gegevens.')));
+      setState(() { _recognizedText = text; _detectedCert = certMatch?.group(0); _detectedGrade = parsedGrade; _valoCardMatch = cardMatch; _scanning = false; });
+      final cardLabel = cardMatch == null ? 'Geen kaartmatch via Valo.Vision.' : 'Kaart herkend via Valo.Vision.';
+      final label = certMatch == null ? 'Certificaatnummer handmatig controleren.' : 'PSA-label gelezen.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$cardLabel $label${valoError == null ? '' : ' $valoError'}')));
     } catch (error) {
       if (!mounted) return;
       setState(() => _scanning = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('PSA-label scannen mislukt: ' + error.toString())));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('PSA-scan mislukt: ' + error.toString())));
     }
   }
 
@@ -85,11 +128,11 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
       return;
     }
     String? linkedCollectionCardId;
-    final name = TextEditingController();
+    final name = TextEditingController(text: _valoText(_valoCardMatch, ['name', 'card_name', 'title']));
     final cert = TextEditingController(text: _detectedCert ?? '');
-    final set = TextEditingController();
-    final number = TextEditingController();
-    final language = TextEditingController(text: 'English');
+    final set = TextEditingController(text: _valoText(_valoCardMatch, ['set_name', 'edition_name', 'set']));
+    final number = TextEditingController(text: _valoText(_valoCardMatch, ['card_number', 'number', 'collector_number']));
+    final language = TextEditingController(text: _valoText(_valoCardMatch, ['language', 'lang']).isEmpty ? 'English' : _valoText(_valoCardMatch, ['language', 'lang']));
     final year = TextEditingController();
     const games = ['Pokémon', 'One Piece', 'Lorcana', 'Yu-Gi-Oh!', 'Magic: The Gathering'];
     const grades = [10.0, 9.5, 9.0, 8.5, 8.0, 7.5, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0];
@@ -176,9 +219,9 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
     setState(() => _saving = true);
     try {
       await _repository.addSlab(cardName: name.text, game: game, grade: grade, certNumber: cert.text,
-        setName: set.text, cardNumber: number.text, language: language.text, yearLabel: year.text, slabPhotoPath: _scanPhoto?.path, collectionCardId: linkedCollectionCardId, recognitionData: {'ocr_text': _recognizedText, 'ocr_used': _recognizedText.isNotEmpty});
+        setName: set.text, cardNumber: number.text, language: language.text, yearLabel: year.text, slabPhotoPath: _scanPhoto?.path, collectionCardId: linkedCollectionCardId, recognitionData: {'ocr_text': _recognizedText, 'ocr_used': _recognizedText.isNotEmpty, 'valo_card_match': _valoCardMatch, 'valo_scan_game': _psaScanGame});
       if (!mounted) return;
-      setState(() { _slabs = _repository.getSlabs(); _saving = false; _scanPhoto = null; _recognizedText = ''; _detectedCert = null; _detectedGrade = null; });
+      setState(() { _slabs = _repository.getSlabs(); _saving = false; _scanPhoto = null; _recognizedText = ''; _detectedCert = null; _detectedGrade = null; _valoCardMatch = null; });
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('PSA-slab opgeslagen in je PSA-binder.')));
     } catch (error) {
       if (!mounted) return;
@@ -625,7 +668,34 @@ class _PsaSlabsPageState extends State<PsaSlabsPage> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('PSA-label scanner', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                   const SizedBox(height: 5),
-                  const Text('Fotografeer het PSA-label. OCR leest tekst; controleer certificaatnummer en grade altijd zelf. Vanuit een opgeslagen slab kun je het nummer daarna op de officiële PSA-site opzoeken.', style: TextStyle(color: _psaMuted, height: 1.4)),
+                  const Text('Fotografeer de volledige PSA-slab. Valo.Vision probeert de kaart te herkennen en OCR leest het PSA-label. Controleer alle gegevens voordat je opslaat; een scan is geen echtheidscontrole.', style: TextStyle(color: _psaMuted, height: 1.4)),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: _psaScanGame,
+                    decoration: const InputDecoration(labelText: 'TCG voor Valo.Vision-kaartscan'),
+                    items: const [
+                      DropdownMenuItem(value: 'pokemon', child: Text('Pokémon')),
+                      DropdownMenuItem(value: 'onepiece', child: Text('One Piece')),
+                      DropdownMenuItem(value: 'lorcana', child: Text('Lorcana')),
+                      DropdownMenuItem(value: 'yugioh', child: Text('Yu-Gi-Oh!')),
+                      DropdownMenuItem(value: 'magic', child: Text('Magic: The Gathering')),
+                    ],
+                    onChanged: _scanning ? null : (value) => setState(() => _psaScanGame = value ?? 'pokemon'),
+                  ),
+                  if (_valoCardMatch != null) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: const Color(0xFF182944), borderRadius: BorderRadius.circular(12), border: Border.all(color: _psaGold.withValues(alpha: .45))),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('KAARTMATCH VIA VALO.VISION', style: TextStyle(color: _psaGold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                        const SizedBox(height: 5),
+                        Text(_valoText(_valoCardMatch, ['name', 'card_name', 'title']).isEmpty ? 'Kaart gevonden — controleer de details in het formulier.' : _valoText(_valoCardMatch, ['name', 'card_name', 'title']), style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text('Controleer de kaartmatch; de slabgegevens worden niet automatisch als geverifieerd beschouwd.', style: const TextStyle(color: _psaMuted, fontSize: 11)),
+                      ]),
+                    ),
+                  ],
                   if (_scanPhoto != null) ...[
                     const SizedBox(height: 12),
                     ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File(_scanPhoto!.path), height: 170, width: double.infinity, fit: BoxFit.contain)),
