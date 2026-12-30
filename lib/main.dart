@@ -88,10 +88,107 @@ class CardArenaApp extends StatelessWidget {
       scaffoldBackgroundColor: bg,
       colorScheme: ColorScheme.fromSeed(seedColor: blue, brightness: Brightness.dark, surface: panel),
       navigationBarTheme: NavigationBarThemeData(backgroundColor: panel, indicatorColor: blue.withValues(alpha: .18))),
-    home: const _AuthGate(),
+    home: const _BrandSplash(),
   );
 }
 
+
+
+class _BrandSplash extends StatefulWidget {
+  const _BrandSplash({super.key});
+  @override
+  State<_BrandSplash> createState() => _BrandSplashState();
+}
+
+class _BrandSplashState extends State<_BrandSplash> {
+  @override
+  void initState() {
+    super.initState();
+    Future<void>.delayed(const Duration(milliseconds: 2600), () {
+      if (mounted) {
+        Navigator.of(context).pushReplacement(
+          PageRouteBuilder<void>(
+            pageBuilder: (_, __, ___) => const _AuthGate(),
+            transitionDuration: const Duration(milliseconds: 650),
+            transitionsBuilder: (_, animation, __, child) => FadeTransition(
+              opacity: CurvedAnimation(parent: animation, curve: Curves.easeInOut),
+              child: child,
+            ),
+          ),
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFF030817),
+    body: Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(0, -0.15),
+              radius: 0.95,
+              colors: [const Color(0xFF123B78).withValues(alpha: .72), const Color(0xFF030817), const Color(0xFF01040C)],
+              stops: const [0, .62, 1],
+            ),
+          ),
+        ),
+        Positioned(
+          top: 0, left: 0, right: 0, height: 190,
+          child: IgnorePointer(child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                colors: [const Color(0xFF2388FF).withValues(alpha: .22), Colors.transparent],
+              ),
+            ),
+          )),
+        ),
+        Center(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: .78, end: 1),
+            duration: const Duration(milliseconds: 1500),
+            curve: Curves.easeOutBack,
+            builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 28),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(34),
+                    boxShadow: [
+                      BoxShadow(color: const Color(0xFF2D83FF).withValues(alpha: .28), blurRadius: 70, spreadRadius: 8),
+                      BoxShadow(color: gold.withValues(alpha: .12), blurRadius: 28, spreadRadius: 2),
+                    ],
+                  ),
+                  child: Image.asset('assets/cardarena_logo.png', width: 310, height: 310, fit: BoxFit.contain),
+                ),
+                const SizedBox(height: 22),
+                const Text('THE COLLECTOR ARENA', style: TextStyle(
+                  color: Color(0xFFFFD978), fontSize: 12, letterSpacing: 4.2, fontWeight: FontWeight.w800,
+                )),
+                const SizedBox(height: 24),
+                SizedBox(width: 92, child: LinearProgressIndicator(
+                  minHeight: 2, backgroundColor: Colors.white12, color: gold,
+                )),
+              ],
+            ),
+          ),
+        ),
+        const Positioned(
+          bottom: 34, left: 0, right: 0,
+          child: Text('CARDARENA TCG', textAlign: TextAlign.center,
+            style: TextStyle(color: Color(0xFF8DA8D0), letterSpacing: 3, fontSize: 10, fontWeight: FontWeight.w700)),
+        ),
+      ],
+    ),
+  );
+}
 
 class _AuthGate extends StatelessWidget {
   const _AuthGate();
@@ -156,9 +253,8 @@ class _AuthPageState extends State<_AuthPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(Icons.style, color: gold, size: 54),
+            Image.asset('assets/cardarena_logo.png', height: 190, fit: BoxFit.contain),
             const SizedBox(height: 18),
-            const Text('CARDARENA', textAlign: TextAlign.center, style: TextStyle(letterSpacing: 3, fontWeight: FontWeight.w900, fontSize: 13, color: gold)),
             const SizedBox(height: 8),
             const Text('Jouw collectie.\nVolledig in beeld.', textAlign: TextAlign.center, style: TextStyle(fontSize: 30, height: 1.15, fontWeight: FontWeight.w800)),
             const SizedBox(height: 30),
@@ -195,6 +291,15 @@ class _CollectorShellState extends State<CollectorShell> {
   static const pages = [_CatalogHome(), _ScannerPage(), BindersPage(), PsaSlabsPage(), _PortfolioPage(), _WishlistPage()];
   @override
   Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      backgroundColor: bg,
+      titleSpacing: 16,
+      title: Row(mainAxisSize: MainAxisSize.min, children: [
+        Image.asset('assets/cardarena_logo.png', width: 38, height: 38, fit: BoxFit.contain),
+        const SizedBox(width: 10),
+        const Text('CARDARENA TCG', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.4, color: gold)),
+      ]),
+    ),
     body: SafeArea(child: IndexedStack(index: index, children: pages)),
     bottomNavigationBar: NavigationBar(selectedIndex: index, onDestinationSelected: (v) => setState(() => index = v),
       destinations: const [
