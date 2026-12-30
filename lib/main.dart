@@ -213,6 +213,7 @@ class _AuthPageState extends State<_AuthPage> {
   final password = TextEditingController();
   bool creating = false;
   bool busy = false;
+  bool confirmationPending = false;
   String? error;
 
   @override
@@ -232,6 +233,12 @@ class _AuthPageState extends State<_AuthPage> {
           password: password.text,
           emailRedirectTo: 'com.cardarena.tcg://login-callback',
         );
+        if (mounted) {
+          setState(() {
+            confirmationPending = true;
+            error = 'Account aangemaakt. Controleer je inbox en spammap om je e-mailadres te bevestigen.';
+          });
+        }
       } else {
         await auth.signInWithPassword(email: email.text.trim(), password: password.text);
       }
@@ -239,6 +246,34 @@ class _AuthPageState extends State<_AuthPage> {
       if (mounted) setState(() => error = e.message);
     } catch (_) {
       if (mounted) setState(() => error = 'Inloggen is niet gelukt. Controleer je verbinding en probeer opnieuw.');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> resendConfirmation() async {
+    final address = email.text.trim();
+    if (address.isEmpty) {
+      setState(() => error = 'Vul eerst het e-mailadres in waarmee je het account hebt aangemaakt.');
+      return;
+    }
+    setState(() { busy = true; error = null; });
+    try {
+      await Supabase.instance.client.auth.resend(
+        type: OtpType.signup,
+        email: address,
+        emailRedirectTo: 'com.cardarena.tcg://login-callback',
+      );
+      if (mounted) {
+        setState(() {
+          confirmationPending = true;
+          error = 'Als dit account nog niet bevestigd is, is een nieuwe bevestigingsmail aangevraagd. Controleer ook je spammap.';
+        });
+      }
+    } on AuthException catch (e) {
+      if (mounted) setState(() => error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => error = 'Opnieuw versturen is niet gelukt. Controleer je verbinding en probeer later opnieuw.');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -270,7 +305,26 @@ class _AuthPageState extends State<_AuthPage> {
               padding: const EdgeInsets.all(13),
               child: Text(busy ? 'Even geduld…' : creating ? 'Account aanmaken' : 'Inloggen'),
             )),
-            TextButton(onPressed: busy ? null : () => setState(() { creating = !creating; error = null; }),
+            if (creating) ...[
+              TextButton(
+                onPressed: busy ? null : resendConfirmation,
+                child: const Text('Bevestigingsmail opnieuw versturen'),
+              ),
+              if (confirmationPending)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Je kunt hier opnieuw een bevestigingsmail aanvragen. Wacht bij voorkeur minstens 60 seconden tussen aanvragen.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: muted, fontSize: 12, height: 1.4),
+                  ),
+                ),
+            ],
+            TextButton(onPressed: busy ? null : () => setState(() {
+              creating = !creating;
+              confirmationPending = false;
+              error = null;
+            }),
               child: Text(creating ? 'Ik heb al een account — inloggen' : 'Nieuw bij CardArena? Account aanmaken')),
             const SizedBox(height: 12),
             const Text('Beveiligde verbinding via Supabase. Je ValoTCG API-sleutel blijft op de server.', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12, height: 1.4)),
