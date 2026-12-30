@@ -7,6 +7,7 @@ on:
       - "lib/**"
       - "test/**"
       - "pubspec.yaml"
+      - "assets/**"
       - "pubspec.lock"
       - "analysis_options.yaml"
       - ".github/workflows/ci.yml"
@@ -70,6 +71,14 @@ jobs:
       # ML Kit's Flutter bridge references optional script recognizers.
       # Include the four Android language artifacts so R8 can resolve them
       # and CardArena can OCR Japanese, Korean and Chinese card text.
+      - name: Generate CardArena Android launcher icon and native splash
+        run: |
+          dart run flutter_launcher_icons
+          dart run flutter_native_splash:create
+          test -f android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+          test -f android/app/src/main/res/drawable/launch_background.xml
+          echo "CardArena launcher icon and native splash assets generated."
+
       - name: Add ML Kit multilingual OCR dependencies
         run: |
           python3 - <<'PY'
